@@ -39,8 +39,8 @@ class PaletteMetricsTest(unittest.TestCase):
 
 
 class RampAndHueTest(unittest.TestCase):
-    def ramp_image(self):
-        ramp, _ = build_ramp(parse_color("#c22e2e"), 5, 18.0)
+    def ramp_image(self, base: str = "#c22e2e"):
+        ramp, _ = build_ramp(parse_color(base), 5, 18.0)
         img = Image.new("RGBA", (40, 8), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
         for i, color in enumerate(ramp):
@@ -53,6 +53,16 @@ class RampAndHueTest(unittest.TestCase):
         self.assertGreaterEqual(report["hue"]["hue_shift_pairs"], 3)
         self.assertGreaterEqual(report["hue"]["warm_shift_percent"], 60.0)
         self.assertGreater(report["ramp"]["luma_range"], 100.0)
+
+    def test_green_base_ramp_reads_warm_shifted(self):
+        report = style_report(self.ramp_image("#2e8b57"))
+        self.assertEqual(report["colors"], 5)
+        self.assertGreaterEqual(report["hue"]["warm_shift_percent"], 60.0)
+
+    def test_blue_base_ramp_reads_warm_shifted(self):
+        report = style_report(self.ramp_image("#2e5bc2"))
+        self.assertEqual(report["colors"], 5)
+        self.assertGreaterEqual(report["hue"]["warm_shift_percent"], 60.0)
 
     def test_value_bands_sum_to_100(self):
         value = style_report(self.ramp_image())["value"]

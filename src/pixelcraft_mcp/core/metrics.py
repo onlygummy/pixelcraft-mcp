@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from PIL import Image as PILImage
 from PIL import ImageChops
 
-from pixelcraft_mcp.core.color import _luma, _rgb_to_hsl, color_distance
+from pixelcraft_mcp.core.color import HIGHLIGHT_HUE, _luma, _rgb_to_hsl, color_distance
 from pixelcraft_mcp.core.lint import NEAR_DUPLICATE, outline_stats
 
 # Adjacent colors closer than this on the cube read as one dithered blend.
@@ -86,8 +86,18 @@ def _value_metrics(
     }
 
 
+def _warm_distance(hue: float) -> float:
+    """Circular distance from a hue to the warm highlight target, in degrees."""
+    diff = abs(hue - HIGHLIGHT_HUE) % 360.0
+    return min(diff, 360.0 - diff)
+
+
 def _hue_metrics(colors: List[Tuple[int, int, int]]) -> Dict[str, Any]:
-    """Count luma-adjacent chromatic palette steps where the lighter one is warmer."""
+    """Count luma-adjacent chromatic palette steps where the lighter one is warmer.
+
+    Warmer means closer on the hue circle to the warm highlight target, so a
+    ramp reads as warm-shifted wherever it moves toward that target.
+    """
     chromatic = sum(1 for c in colors if _rgb_to_hsl(c)[1] >= CHROMATIC_SATURATION)
     pairs = warm = 0
     for i in range(len(colors) - 1):
@@ -98,9 +108,8 @@ def _hue_metrics(colors: List[Tuple[int, int, int]]) -> Dict[str, Any]:
             continue
         if _luma(b) - _luma(a) < CHROMA_MIN_LUMA_STEP:
             continue
-        delta = ((hb - ha + 180.0) % 360.0) - 180.0
         pairs += 1
-        if delta > WARM_HUE_SHIFT:
+        if _warm_distance(ha) - _warm_distance(hb) > WARM_HUE_SHIFT:
             warm += 1
     return {
         "chromatic_colors": chromatic,
