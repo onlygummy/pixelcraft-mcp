@@ -1,0 +1,20 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.onlygummy/pixelcraft-mcp",
+  "title": "Pixelcraft",
+  "description": "Local pixel art MCP server: draw, shade, and animate sprites on plain PNG files.",
+  "repository": {
+    "url": "https://github.com/onlygummy/pixelcraft-mcp",
+    "source": "github"
+  },
+  "version": "0.0.2",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "pixelcraft-mcp",
+      "version": "0.0.2",
+      "runtimeHint": "uvx",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

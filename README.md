@@ -45,27 +45,6 @@ Or add it to any MCP client config:
 The examples use `@latest`, which selects the newest release. To pin a
 release, name a version after `@`, for example `uvx pixelcraft-mcp@0.0.1`.
 
-## First run
-
-Ask your model to call `guide` first. With `topic='workflow'` it
-describes the stages: size, palette, silhouette, flats, shading, details,
-finish. Other topics cover sizing, color, shading, dithering, materials,
-characters, scenes, and animation.
-
-Clients that support MCP Skills can discover the `pixel-art` skill, which
-carries the same topics and palettes; `guide` stays available as a tool in
-every client.
-
-A typical session:
-
-1. `create_canvas` creates a PNG, for example 48x48 pixels.
-2. `batch` draws a stage in one call. Add `preview: true` to any mutating
-   call to see the result, or `preview_diff: true` to see only what changed.
-3. `view_canvas` inspects the canvas; `grid: true` adds labeled 8px
-   coordinate gridlines.
-4. `export_png` writes a nearest-neighbor upscaled PNG. For animation,
-   use `export_gif` or `export_spritesheet`.
-
 ## Docs
 
 - [Tools](docs/tools.md): all 41 tools by group, and shared conventions
