@@ -4,8 +4,8 @@
 
 - `pixelcraft-mcp` 0.0.1 is a local MCP server (FastMCP 4, Pillow, pydantic) that gives an AI model tools to create pixel art on plain PNG files.
 - Python >=3.11. Use uv with the `uv_build` backend; `uv.lock` is committed. Source lives under `src/pixelcraft_mcp/`.
-- The repo has `README.md`, `docs/` (4 user pages), `examples/` (sample art `ranger.png`, `ranger@8x.png`), `src/`, `tests/`, `.github/` (CI workflow and dependabot config), `LICENSE` (MIT), `pyproject.toml`, `.gitignore`, and `AGENTS.md`.
-- `.github/workflows/ci.yml` runs the tests and `uv build` on ubuntu-latest and windows-latest with Python 3.11 and 3.14. `.github/dependabot.yml` covers the `uv` and `github-actions` ecosystems weekly. There is still no configured linter, formatter, or typechecker, and no dev dependency group.
+- The repo has `README.md`, `docs/` (4 user pages), `examples/` (sample art `ranger.png`, `ranger@8x.png`), `src/`, `tests/`, `.github/` (CI workflow, publish workflow, and dependabot config), `LICENSE` (MIT), `pyproject.toml`, `.gitignore`, and `AGENTS.md`.
+- `.github/workflows/ci.yml` runs the tests and `uv build` on ubuntu-latest and windows-latest with Python 3.11 and 3.14. `.github/workflows/publish.yml` runs on pushed version tags in two jobs: `build` checks `v$(uv version --short)` equals the tag, runs `uv build`, and uploads `dist/`; `publish` runs in environment `pypi` with `id-token: write`, runs `uv publish` via PyPI Trusted Publishing, and creates the GitHub release. `.github/dependabot.yml` covers the `uv` and `github-actions` ecosystems weekly. There is still no configured linter, formatter, or typechecker, and no dev dependency group.
 - The package ships `py.typed` (PEP 561 marker) and is MIT licensed (`LICENSE` at the root).
 - The repo-local `opencode.json` is gitignored (local only) and registers the `pixelcraft` local MCP server with OpenCode via `uv run pixelcraft-mcp`.
 
