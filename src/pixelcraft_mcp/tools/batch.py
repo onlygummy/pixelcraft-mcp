@@ -5,13 +5,19 @@ from __future__ import annotations
 from typing import Any
 
 from pixelcraft_mcp.app import tool, BATCH_OPS
-from pixelcraft_mcp.schemas import BatchInput
+from pixelcraft_mcp.schemas import BatchInput, BatchResult
 from pixelcraft_mcp.files import canvas_pixels, load_canvas
 from pixelcraft_mcp.preview import changed_mask, error_detail, result
 
 
-@tool("batch", BatchInput, title="Batch Draw", idempotent=False)
-async def batch(params: BatchInput) -> Any:
+@tool(
+    "batch",
+    BatchInput,
+    title="Batch Draw",
+    idempotent=False,
+    tags={"craft", "drawing"},
+)
+async def batch(params: BatchInput) -> BatchResult:
     """Run many drawing operations on one canvas in a single call.
 
     THE DEFAULT WAY TO DRAW. A finished piece is 20-30 operations; sending them

@@ -19,6 +19,16 @@ small ones, produce good sprites: hue-shifted shading ramps, one-call
 auto-shading (form, sphere, cylinder, bevel), dithered gradients, symmetry
 mirroring, text-grid drawing and reading, curated palettes, and lint.
 
+The server sends the same workflow as MCP instructions at connect time, and
+publishes it as an Agent Skill named `pixel-art` for clients that support MCP
+Skills. The skill and the `guide` and `palettes` tools render the same `GUIDES`
+and `PALETTES` data, so they cannot drift apart; `guide` remains the
+always-available tool interface.
+
+Every tool publishes a typed output schema, and data tools return matching
+`structuredContent` alongside the JSON text, so clients can read results
+without parsing prose.
+
 ## Token cost
 
 A finished piece is 20-30 operations. The dominant cost is round trips, not

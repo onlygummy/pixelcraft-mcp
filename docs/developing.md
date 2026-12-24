@@ -68,6 +68,8 @@ For a local check, `uv build` writes the sdist and wheel to `dist/`. Running
 ## Source layout
 
 The package lives in `src/pixelcraft_mcp/` with `tools/`, `core/`, `data/`,
-`schemas.py`, `preview.py`, `files.py`, `app.py` (the FastMCP instance and
-`tool()` decorator), `server.py` (imports every tool module and exposes the
+`schemas.py` (input and result models), `preview.py` (preview rendering and the
+`ToolResult` envelope), `files.py`, `skills.py` (the `pixel-art` Agent Skill
+built from the shared guide and palette data), `app.py` (the FastMCP instance
+and `tool()` decorator), `server.py` (imports every tool module and exposes the
 ready `mcp`), and `rig.py`.

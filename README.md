@@ -46,6 +46,10 @@ describes the stages: size, palette, silhouette, flats, shading, details,
 finish. Other topics cover sizing, color, shading, dithering, materials,
 characters, scenes, and animation.
 
+Clients that support MCP Skills can discover the `pixel-art` skill, which
+carries the same topics and palettes; `guide` stays available as a tool in
+every client.
+
 A typical session:
 
 1. `create_canvas` creates a PNG, for example 48x48 pixels.

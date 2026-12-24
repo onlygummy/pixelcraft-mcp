@@ -12,6 +12,7 @@ import json
 import math
 from typing import Any, List, Optional
 
+from fastmcp.tools import ToolResult
 from fastmcp.utilities.types import Image
 from PIL import Image as PILImage
 from PIL import ImageChops, ImageDraw, ImageFont
@@ -29,6 +30,27 @@ def error_detail(exc: Exception) -> str:
 def error_text(exc: Exception) -> str:
     """The documented failure string tool calls return instead of raising."""
     return f"Error: {error_detail(exc)}"
+
+
+def error_result(exc: Exception) -> ToolResult:
+    """Failure result: the documented "Error: ..." text, flagged with isError."""
+    return ToolResult(content=error_text(exc), is_error=True)
+
+
+def text_result(payload: dict) -> ToolResult:
+    """JSON-only tool result: keep the JSON text and add structured_content."""
+    return ToolResult(
+        content=json.dumps(payload, indent=2),
+        structured_content=payload,
+    )
+
+
+def image_result(payload: dict, text: str, image: Image) -> ToolResult:
+    """Text plus one rendered image, with the payload as structured_content."""
+    return ToolResult(
+        content=[text, image.to_image_content()],
+        structured_content=payload,
+    )
 
 
 def png_bytes(img: PILImage.Image) -> bytes:
@@ -127,24 +149,24 @@ def result(
     img: PILImage.Image,
     params: Any,
     before: Optional[PILImage.Image] = None,
-) -> Any:
-    """Tool result envelope: JSON text, plus a preview image when asked.
+) -> ToolResult:
+    """Tool result envelope: JSON text, structured payload, optional preview image.
 
     `params` carries `preview` and `preview_diff`. With preview_diff and a
     `before` snapshot, only the changed region is rendered; a large or
     size-changing edit falls back to the whole canvas.
     """
-    if params.preview and params.preview_diff and before is not None:
+    if params.preview and getattr(params, "preview_diff", False) and before is not None:
         diff = diff_view(img, before)
         if diff is not None:
             cropped, label = diff
             payload = {**payload, "preview": label}
             scale = max(1, min(16, DIFF_VIEW_TARGET // max(cropped.width, cropped.height)))
-            return [json.dumps(payload, indent=2), preview_image(cropped, scale)]
+            return image_result(payload, json.dumps(payload, indent=2), preview_image(cropped, scale))
     text = json.dumps(payload, indent=2)
     if params.preview:
-        return [text, preview_image(img)]
-    return text
+        return image_result(payload, text, preview_image(img))
+    return text_result(payload)
 
 
 def filmstrip(

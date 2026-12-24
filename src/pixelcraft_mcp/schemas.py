@@ -1,13 +1,15 @@
-"""Pydantic input models for every pixel tool.
+"""Pydantic input and result models for every pixel tool.
 
-Each model is the single `params` argument of one tool. Field descriptions
-are user-facing schema documentation, so wording here matters.
+Each input model is the single `params` argument of one tool. Result models
+are the return annotations of the data-returning tools, so FastMCP publishes
+them as output schemas and clients can validate `structured_content`. Field
+descriptions are user-facing schema documentation, so wording here matters.
 """
 
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 from PIL import Image as PILImage
 from pydantic import BaseModel, ConfigDict, Field
 from pixelcraft_mcp import rig
@@ -759,3 +761,317 @@ class LintInput(CanvasOp):
                     "high-contrast single pixels (eyes, glints) and dither patterns are "
                     "never touched.",
     )
+
+
+# ---------------------------------------------------------------------------
+# Tool result payloads (MCP output schemas)
+# ---------------------------------------------------------------------------
+
+
+class ResultModel(BaseModel):
+    """Base for every tool result payload published as an output schema."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class CanvasResult(ResultModel):
+    canvas: str
+
+
+class PreviewCanvasResult(CanvasResult):
+    preview: Optional[str] = Field(
+        default=None,
+        description="Label of the changed region when preview_diff cropped the image.",
+    )
+
+
+class CreateCanvasResult(CanvasResult):
+    width: int
+    height: int
+    background: str
+
+
+class DrawPixelsResult(PreviewCanvasResult):
+    pixels_drawn: int
+    skipped_out_of_bounds: Optional[int] = None
+
+
+class DrawLineResult(PreviewCanvasResult):
+    line: str
+    color: str
+
+
+class DrawRectResult(PreviewCanvasResult):
+    rect: str
+    color: str
+    filled: bool
+
+
+class DrawEllipseResult(PreviewCanvasResult):
+    ellipse: str
+    color: str
+    filled: bool
+
+
+class FloodFillResult(PreviewCanvasResult):
+    seed: str
+    color: str
+
+
+class ReplaceColorResult(PreviewCanvasResult):
+    find: str
+    replace: str
+    pixels_changed: int
+
+
+class TransformCanvasResult(PreviewCanvasResult):
+    operation: str
+    width: int
+    height: int
+
+
+class ViewCanvasResult(CanvasResult):
+    width: int
+    height: int
+    scale: int
+    grid: bool
+
+
+class ColorCount(ResultModel):
+    color: str
+    count: int
+
+
+class CanvasInfoResult(CanvasResult):
+    width: int
+    height: int
+    unique_colors: int
+    has_transparency: bool
+    top_colors: List[ColorCount]
+
+
+class ExportPngResult(ResultModel):
+    source: str
+    exported: str
+    scale: int
+    width: int
+    height: int
+
+
+class ExportGifResult(ResultModel):
+    exported: str
+    frames: int
+    frames_played: int
+    scale: int
+    width: int
+    height: int
+
+
+class ExportSpritesheetResult(ResultModel):
+    exported: str
+    frames: int
+    columns: int
+    rows: int
+    frame_width: int
+    frame_height: int
+    width: int
+    height: int
+
+
+class SliceSpritesheetResult(ResultModel):
+    source: str
+    out_dir: str
+    frames_written: int
+    skipped_empty: int
+    frame_paths: List[str]
+
+
+class DuplicateCanvasResult(CanvasResult):
+    source: str
+    width: int
+    height: int
+
+
+class CopyRegionResult(PreviewCanvasResult):
+    source: str
+    region: str
+    pasted_at: str
+    mode: str
+
+
+class ShiftCanvasResult(PreviewCanvasResult):
+    shift: str
+    wrap: bool
+
+
+class ResizeCanvasResult(PreviewCanvasResult):
+    width: int
+    height: int
+    anchor: str
+
+
+class ScaleCanvasResult(PreviewCanvasResult):
+    width: int
+    height: int
+
+
+class ApplyPaletteResult(PreviewCanvasResult):
+    palette_size: int
+    pixels_changed: int
+
+
+class OutlineSpriteResult(PreviewCanvasResult):
+    mode: str
+    pixels_outlined: int
+    color: Optional[str] = None
+
+
+class OnionViewResult(CanvasResult):
+    previous_paths: List[str]
+    ghosts: int
+    scale: int
+
+
+class ViewFramesResult(ResultModel):
+    frame_paths: List[str]
+    frames: int
+    scale: int
+    columns: int
+
+
+class BuildRampResult(ResultModel):
+    ramp: List[str]
+    base_index: int
+    base: str
+
+
+class DrawGradientResult(PreviewCanvasResult):
+    region: str
+    kind: str
+    dither: str
+    pixels_painted: int
+
+
+class ShadeRegionResult(PreviewCanvasResult):
+    mode: str
+    light: str
+    regions_shaded: int
+    pixels_shaded: int
+
+
+class DrawPolygonResult(PreviewCanvasResult):
+    vertices: int
+    color: str
+    filled: bool
+
+
+class DrawCurveResult(PreviewCanvasResult):
+    # The payload key is the JSON word "from"; expose it as-is in the output
+    # schema (FastMCP requests the schema with by_alias=False) and the alias
+    # keeps validation working too.
+    from_: str = Field(alias="from")
+    to: str
+    kind: str
+    pixels_drawn: int
+
+    @classmethod
+    def __get_pydantic_json_schema__(cls, core_schema, handler):
+        schema = handler(core_schema)
+        props = schema.get("properties", {})
+        if "from_" in props:
+            props["from"] = props.pop("from_")
+        schema["required"] = [
+            "from" if name == "from_" else name
+            for name in schema.get("required", [])
+        ]
+        return schema
+
+
+class SpaaResult(PreviewCanvasResult):
+    edge_pixels: int
+    interior_pixels: int
+    strength: float
+
+
+class PaintGridResult(PreviewCanvasResult):
+    at: str
+    pixels_drawn: int
+    skipped_out_of_bounds: Optional[int] = None
+
+
+class MirrorCanvasResult(PreviewCanvasResult):
+    direction: str
+    axis: float
+
+
+class LintResult(PreviewCanvasResult):
+    score: int
+    colors: int
+    near_duplicates: int
+    strays: int
+    outline_coverage: Optional[float] = None
+    issues: List[str]
+    fixed: Optional[Dict[str, int]] = None
+    score_after: Optional[int] = None
+
+
+class DefineRigResult(ResultModel):
+    rig: str
+    source: str
+    frame_size: str
+    parts: List[str]
+    uncovered_pixels: Optional[int] = None
+    warning: Optional[str] = None
+
+
+class RenderMotionResult(ResultModel):
+    rig: str
+    source: str
+    motion: str
+    frames: int
+    frame_size: str
+    ground_lock: bool
+    out_dir: str
+    frame_paths: List[str]
+    next: str
+    unused_motion_parts: Optional[str] = None
+    preview: Optional[str] = None
+
+
+class MotionSummary(ResultModel):
+    name: str
+    frames: int
+    notes: str
+    drives: List[str]
+
+
+class MotionsResult(ResultModel):
+    motions: Optional[List[MotionSummary]] = None
+    part_names: Optional[List[str]] = None
+    tip: Optional[str] = None
+    name: Optional[str] = None
+    frames: Optional[int] = None
+    ground: Optional[bool] = None
+    lift: Optional[Any] = None
+    notes: Optional[str] = None
+    parts: Optional[Dict[str, Dict[str, Any]]] = None
+
+
+class BatchResult(PreviewCanvasResult):
+    ok: int
+    pixels_changed: Optional[int] = None
+    failed: Optional[List[str]] = None
+
+
+class PaletteSummary(ResultModel):
+    name: str
+    size: int
+    notes: str
+
+
+class PalettesResult(ResultModel):
+    palettes: Optional[List[PaletteSummary]] = None
+    tip: Optional[str] = None
+    name: Optional[str] = None
+    colors: Optional[List[str]] = None
+    notes: Optional[str] = None

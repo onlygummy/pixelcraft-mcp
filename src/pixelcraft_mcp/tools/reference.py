@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
-import json
-
 from pixelcraft_mcp.app import tool
-from pixelcraft_mcp.schemas import GuideInput, PalettesInput
+from pixelcraft_mcp.schemas import GuideInput, PalettesInput, PalettesResult
+from pixelcraft_mcp.preview import text_result
 from pixelcraft_mcp.data.guides import GUIDES, GUIDE_TOPICS
 from pixelcraft_mcp.data.palettes import PALETTES
 
 
-@tool("palettes", PalettesInput, title="Curated Palettes", read_only=True, destructive=False)
-async def palettes(params: PalettesInput) -> str:
+@tool(
+    "palettes",
+    PalettesInput,
+    title="Curated Palettes",
+    read_only=True,
+    destructive=False,
+    tags={"craft", "reference"},
+)
+async def palettes(params: PalettesInput) -> PalettesResult:
     """Fetch battle-tested pixel-art palettes instead of inventing colors.
 
     Without a name: lists every palette with its character notes. With a name:
@@ -20,23 +26,30 @@ async def palettes(params: PalettesInput) -> str:
     palette look good together. Returns JSON. On failure returns "Error: ...".
     """
     if params.name is None:
-        return json.dumps({
+        return text_result({
             "palettes": [
                 {"name": name, "size": len(data["colors"]), "notes": data["notes"]}
                 for name, data in PALETTES.items()
             ],
             "tip": "Fetch one by name, or build custom ramps with build_ramp.",
-        }, indent=2)
+        })
     data = PALETTES.get(params.name.lower())
     if data is None:
         raise ValueError(
             f"unknown palette '{params.name}'. "
             f"Available: {', '.join(PALETTES)}."
         )
-    return json.dumps({"name": params.name.lower(), **data}, indent=2)
+    return text_result({"name": params.name.lower(), **data})
 
 
-@tool("guide", GuideInput, title="Pixel Art Guide", read_only=True, destructive=False)
+@tool(
+    "guide",
+    GuideInput,
+    title="Pixel Art Guide",
+    read_only=True,
+    destructive=False,
+    tags={"craft", "reference"},
+)
 async def guide(params: GuideInput) -> str:
     """Get the pixel-art playbook — concrete technique recipes that map
     directly onto this server's tools.

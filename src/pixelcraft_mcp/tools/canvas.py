@@ -9,12 +9,20 @@ from PIL import Image as PILImage, ImageDraw
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.schemas import (
     CreateCanvasInput,
+    CreateCanvasResult,
     DrawEllipseInput,
+    DrawEllipseResult,
     DrawLineInput,
+    DrawLineResult,
     DrawPixelsInput,
+    DrawPixelsResult,
     DrawRectInput,
+    DrawRectResult,
     FloodFillInput,
+    FloodFillResult,
     ReplaceColorInput,
+    ReplaceColorResult,
+    TransformCanvasResult,
     TransformInput,
     _TRANSPOSE,
 )
@@ -29,8 +37,9 @@ from pixelcraft_mcp.core.color import color_hex, parse_color
     title="Create Pixel Canvas",
     destructive=False,
     idempotent=False,
+    tags={"drawing", "canvas"},
 )
-async def create_canvas(params: CreateCanvasInput) -> Any:
+async def create_canvas(params: CreateCanvasInput) -> CreateCanvasResult:
     """Create a new pixel art canvas saved as a PNG file.
 
     The canvas is true-size (one canvas pixel = one image pixel); keep sprites
@@ -60,8 +69,8 @@ async def create_canvas(params: CreateCanvasInput) -> Any:
     return result(payload, img, params)
 
 
-@tool("draw_pixels", DrawPixelsInput, title="Draw Pixels", batch=True)
-async def draw_pixels(params: DrawPixelsInput) -> Any:
+@tool("draw_pixels", DrawPixelsInput, title="Draw Pixels", batch=True, tags={"drawing"})
+async def draw_pixels(params: DrawPixelsInput) -> DrawPixelsResult:
     """Set individual pixels on a canvas in one batch.
 
     Each point may carry its own color; points without one use the batch
@@ -104,8 +113,8 @@ async def draw_pixels(params: DrawPixelsInput) -> Any:
     return result(payload, img, params, before)
 
 
-@tool("draw_line", DrawLineInput, title="Draw Line", batch=True)
-async def draw_line(params: DrawLineInput) -> Any:
+@tool("draw_line", DrawLineInput, title="Draw Line", batch=True, tags={"drawing"})
+async def draw_line(params: DrawLineInput) -> DrawLineResult:
     """Draw a straight line between two points on a canvas.
 
     Endpoints may lie outside the canvas; the visible segment is drawn.
@@ -128,8 +137,8 @@ async def draw_line(params: DrawLineInput) -> Any:
     return result(payload, img, params, before)
 
 
-@tool("draw_rect", DrawRectInput, title="Draw Rectangle", batch=True)
-async def draw_rect(params: DrawRectInput) -> Any:
+@tool("draw_rect", DrawRectInput, title="Draw Rectangle", batch=True, tags={"drawing"})
+async def draw_rect(params: DrawRectInput) -> DrawRectResult:
     """Draw a filled or outlined rectangle on a canvas.
 
     (x, y) is the top-left corner; width/height are in pixels. Drawing
@@ -155,8 +164,8 @@ async def draw_rect(params: DrawRectInput) -> Any:
     return result(payload, img, params, before)
 
 
-@tool("draw_ellipse", DrawEllipseInput, title="Draw Ellipse", batch=True)
-async def draw_ellipse(params: DrawEllipseInput) -> Any:
+@tool("draw_ellipse", DrawEllipseInput, title="Draw Ellipse", batch=True, tags={"drawing"})
+async def draw_ellipse(params: DrawEllipseInput) -> DrawEllipseResult:
     """Draw a filled or outlined ellipse inside a bounding box on a canvas.
 
     (x, y) is the bounding box's top-left corner; equal width and height give
@@ -182,8 +191,8 @@ async def draw_ellipse(params: DrawEllipseInput) -> Any:
     return result(payload, img, params, before)
 
 
-@tool("flood_fill", FloodFillInput, title="Flood Fill", batch=True)
-async def flood_fill(params: FloodFillInput) -> Any:
+@tool("flood_fill", FloodFillInput, title="Flood Fill", batch=True, tags={"drawing"})
+async def flood_fill(params: FloodFillInput) -> FloodFillResult:
     """Flood-fill the contiguous region containing (x, y), like a paint bucket.
 
     Fills all connected pixels that exactly match the seed pixel's color.
@@ -207,8 +216,8 @@ async def flood_fill(params: FloodFillInput) -> Any:
     return result(payload, img, params, before)
 
 
-@tool("replace_color", ReplaceColorInput, title="Replace Color", batch=True)
-async def replace_color(params: ReplaceColorInput) -> Any:
+@tool("replace_color", ReplaceColorInput, title="Replace Color", batch=True, tags={"drawing"})
+async def replace_color(params: ReplaceColorInput) -> ReplaceColorResult:
     """Replace every pixel of one exact color with another across the canvas.
 
     Useful for palette swaps and recoloring sprites. Matching is exact RGBA.
@@ -242,8 +251,9 @@ async def replace_color(params: ReplaceColorInput) -> Any:
     title="Transform Canvas",
     idempotent=False,
     batch=True,
+    tags={"canvas"},
 )
-async def transform_canvas(params: TransformInput) -> Any:
+async def transform_canvas(params: TransformInput) -> TransformCanvasResult:
     """Flip or rotate the entire canvas in place.
 
     Operations: flip_horizontal, flip_vertical, rotate_90_cw, rotate_90_ccw,
