@@ -1,7 +1,7 @@
 # Tools
 
 This page lists the 39 tools grouped by purpose and the conventions shared by
-mutating tools.
+all tools.
 
 ## Craft (color, shading, knowledge)
 
@@ -72,3 +72,16 @@ call, and `preview_diff: true` to return only the region that changed (roughly
 90% fewer image tokens while iterating; falls back to the full canvas when the
 change is large). Colors are hex (`#1a1c2c`, `#1a1c2cff`), CSS names
 (`crimson`), or `transparent`, which erases.
+
+Every tool publishes an output schema. Data-returning tools have typed object
+schemas: they put the payload in `structuredContent` matching that schema, and
+keep the same JSON as text for models that read text. `guide` and `ascii_view`
+are prose-only tools whose output schema is just FastMCP's wrapped `result`
+string, with no typed fields. A failing call sets MCP `isError` and returns
+text starting with `Error: `; `batch` instead reports per-operation failures in
+its `failed` list.
+
+Clients that support MCP Skills can discover the `pixel-art` skill, which
+carries the workflow guide, one file per guide topic, and the palettes from the
+same data as `guide` and `palettes`. The `guide` tool stays the always-available
+interface for every client.

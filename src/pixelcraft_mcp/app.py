@@ -13,12 +13,31 @@ import inspect
 from typing import Any, Awaitable, Callable, TypeVar, get_type_hints
 
 from fastmcp import FastMCP
+from fastmcp.skills.provider import SkillCatalogProvider
 from pydantic import BaseModel
 
-from pixelcraft_mcp.preview import error_text
+from pixelcraft_mcp.preview import error_result
+from pixelcraft_mcp.skills import build_skill
 from pixelcraft_mcp.version import package_version
 
-mcp = FastMCP("pixelcraft_mcp", version=package_version())
+INSTRUCTIONS = """\
+pixelcraft-mcp draws pixel art onto ordinary PNG files on disk.
+Read guide(topic='workflow') before starting a new piece; other topics cover
+sizing, color, shading, dithering, materials, characters, scenes, and animation.
+Use batch to send a whole drawing stage in one call; operations run in order and
+share the canvas path. Pass preview=true to see the result, or preview_diff=true
+to see only the changed region. Colors are hex (#1a1c2c), CSS names (crimson),
+or transparent. Tool failures return text starting with 'Error: '.
+"""
+
+mcp = FastMCP(
+    "pixelcraft_mcp",
+    version=package_version(),
+    instructions=INSTRUCTIONS,
+    description="Local pixel art MCP server: create, draw, view, and export sprites, GIFs, and spritesheets on plain PNG files.",
+    website_url="https://github.com/onlygummy/pixelcraft-mcp",
+    providers=[SkillCatalogProvider([build_skill()])],
+)
 
 # Batch-eligible operations: tool name (also the op name used in batch)
 # -> (input model, undecorated implementation that raises on failure).
@@ -36,12 +55,17 @@ def tool(
     destructive: bool = True,
     idempotent: bool = True,
     batch: bool = False,
+    tags: set[str] | None = None,
 ) -> Callable[[F], F]:
-    """Register an async pixel tool that takes one Pydantic model argument."""
+    """Register an async pixel tool that takes one Pydantic model argument.
+
+    The function's return annotation is its result model (or `str` for
+    prose-only tools), which FastMCP turns into the MCP outputSchema. Tags
+    group tools by capability for visibility and discovery.
+    """
 
     def decorator(fn: F) -> F:
-        # str for tools that promise text only (drives the MCP outputSchema),
-        # Any for tools that may also return an image.
+        # A pydantic result model drives the outputSchema; str is for prose.
         return_annotation = get_type_hints(fn).get("return", Any)
 
         @functools.wraps(fn)
@@ -49,7 +73,7 @@ def tool(
             try:
                 return await fn(params)
             except Exception as exc:
-                return error_text(exc)
+                return error_result(exc)
 
         # The wrapper takes over error handling only; keep the schema identical
         # to the declared signature (params: <Model>) -> <return annotation>.
@@ -62,8 +86,9 @@ def tool(
             BATCH_OPS[name] = (model, fn)
         registered = mcp.tool(
             name=name,
+            title=title,
+            tags=tags,
             annotations={
-                "title": title,
                 "readOnlyHint": read_only,
                 "destructiveHint": destructive,
                 "idempotentHint": idempotent,

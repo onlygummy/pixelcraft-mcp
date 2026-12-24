@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import math
 from pathlib import Path
 
@@ -11,17 +10,27 @@ from PIL import Image as PILImage
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.schemas import (
     ExportGifInput,
+    ExportGifResult,
     ExportPngInput,
+    ExportPngResult,
     ExportSpritesheetInput,
+    ExportSpritesheetResult,
     SliceSpritesheetInput,
+    SliceSpritesheetResult,
 )
 from pixelcraft_mcp.constants import MAX_FRAMES
 from pixelcraft_mcp.files import load_canvas, load_frames, resolve_canvas
-from pixelcraft_mcp.preview import to_gif_frame, upscaled
+from pixelcraft_mcp.preview import text_result, to_gif_frame, upscaled
 
 
-@tool("export_png", ExportPngInput, title="Export Scaled PNG", destructive=False)
-async def export_png(params: ExportPngInput) -> str:
+@tool(
+    "export_png",
+    ExportPngInput,
+    title="Export Scaled PNG",
+    destructive=False,
+    tags={"export"},
+)
+async def export_png(params: ExportPngInput) -> ExportPngResult:
     """Export a canvas as an upscaled PNG with crisp nearest-neighbor pixels.
 
     The source canvas is untouched; the export is written to out_path (parent
@@ -34,17 +43,23 @@ async def export_png(params: ExportPngInput) -> str:
     out.parent.mkdir(parents=True, exist_ok=True)
     scaled = upscaled(img, params.scale)
     scaled.save(out)
-    return json.dumps({
+    return text_result({
         "source": params.path,
         "exported": str(out),
         "scale": params.scale,
         "width": scaled.width,
         "height": scaled.height,
-    }, indent=2)
+    })
 
 
-@tool("export_gif", ExportGifInput, title="Export Animated GIF", destructive=False)
-async def export_gif(params: ExportGifInput) -> str:
+@tool(
+    "export_gif",
+    ExportGifInput,
+    title="Export Animated GIF",
+    destructive=False,
+    tags={"export", "animation"},
+)
+async def export_gif(params: ExportGifInput) -> ExportGifResult:
     """Combine same-size canvas PNGs into a looping animated GIF.
 
     Frames play in the order given at duration_ms per frame (or per-frame
@@ -79,14 +94,14 @@ async def export_gif(params: ExportGifInput) -> str:
         disposal=2,
         transparency=255,
     )
-    return json.dumps({
+    return text_result({
         "exported": str(out),
         "frames": len(frames),
         "frames_played": len(order),
         "scale": params.scale,
         "width": frames[0].width,
         "height": frames[0].height,
-    }, indent=2)
+    })
 
 
 @tool(
@@ -94,8 +109,9 @@ async def export_gif(params: ExportGifInput) -> str:
     ExportSpritesheetInput,
     title="Export Spritesheet",
     destructive=False,
+    tags={"export", "animation"},
 )
-async def export_spritesheet(params: ExportSpritesheetInput) -> str:
+async def export_spritesheet(params: ExportSpritesheetInput) -> ExportSpritesheetResult:
     """Pack same-size canvas PNGs into a single spritesheet PNG grid.
 
     Frames are placed left-to-right, top-to-bottom, `columns` per row (all in
@@ -114,7 +130,7 @@ async def export_spritesheet(params: ExportSpritesheetInput) -> str:
         sheet.paste(frame, ((i % cols) * fw, (i // cols) * fh))
     out.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out)
-    return json.dumps({
+    return text_result({
         "exported": str(out),
         "frames": len(frames),
         "columns": cols,
@@ -123,7 +139,7 @@ async def export_spritesheet(params: ExportSpritesheetInput) -> str:
         "frame_height": fh,
         "width": sheet.width,
         "height": sheet.height,
-    }, indent=2)
+    })
 
 
 @tool(
@@ -131,8 +147,9 @@ async def export_spritesheet(params: ExportSpritesheetInput) -> str:
     SliceSpritesheetInput,
     title="Slice Spritesheet",
     destructive=False,
+    tags={"export", "animation"},
 )
-async def slice_spritesheet(params: SliceSpritesheetInput) -> str:
+async def slice_spritesheet(params: SliceSpritesheetInput) -> SliceSpritesheetResult:
     """Split a spritesheet PNG into individual frame canvases — the way to
     bring existing game assets in for editing or re-animation.
 
@@ -181,10 +198,10 @@ async def slice_spritesheet(params: SliceSpritesheetInput) -> str:
             written.append(str(dest))
     if not written:
         raise ValueError("every tile in the sheet was fully transparent; nothing was written.")
-    return json.dumps({
+    return text_result({
         "source": params.path,
         "out_dir": str(out_dir),
         "frames_written": len(written),
         "skipped_empty": skipped,
         "frame_paths": written,
-    }, indent=2)
+    })

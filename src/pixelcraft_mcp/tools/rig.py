@@ -9,14 +9,27 @@ from typing import Any
 from fastmcp.utilities.types import Image
 
 from pixelcraft_mcp.app import tool
-from pixelcraft_mcp.schemas import DefineRigInput, MotionsInput, RenderMotionInput
+from pixelcraft_mcp.schemas import (
+    DefineRigInput,
+    DefineRigResult,
+    MotionsInput,
+    MotionsResult,
+    RenderMotionInput,
+    RenderMotionResult,
+)
 from pixelcraft_mcp.files import load_canvas, resolve_rig
-from pixelcraft_mcp.preview import auto_scale, filmstrip, png_bytes
+from pixelcraft_mcp.preview import auto_scale, filmstrip, image_result, png_bytes, text_result
 from pixelcraft_mcp import rig
 
 
-@tool("define_rig", DefineRigInput, title="Define Sprite Rig", destructive=False)
-async def define_rig(params: DefineRigInput) -> Any:
+@tool(
+    "define_rig",
+    DefineRigInput,
+    title="Define Sprite Rig",
+    destructive=False,
+    tags={"animation"},
+)
+async def define_rig(params: DefineRigInput) -> DefineRigResult:
     """Name the movable parts of a drawn sprite so it can be animated without
     redrawing it.
 
@@ -70,7 +83,7 @@ async def define_rig(params: DefineRigInput) -> Any:
         ],
     }
     if not params.preview:
-        return json.dumps(payload, indent=2)
+        return text_result(payload)
 
     scale = params.scale or auto_scale(src)
     image, uncovered = rig.rig_preview(src, normalized, scale)
@@ -80,11 +93,21 @@ async def define_rig(params: DefineRigInput) -> Any:
             f"{uncovered} drawn pixel(s) sit outside every part box (magenta in the "
             "preview) and will vanish from rendered frames. Widen a box or add a part."
         )
-    return [json.dumps(payload, indent=2), Image(data=png_bytes(image), format="png")]
+    return image_result(
+        payload,
+        json.dumps(payload, indent=2),
+        Image(data=png_bytes(image), format="png"),
+    )
 
 
-@tool("render_motion", RenderMotionInput, title="Render Motion Frames", destructive=False)
-async def render_motion(params: RenderMotionInput) -> Any:
+@tool(
+    "render_motion",
+    RenderMotionInput,
+    title="Render Motion Frames",
+    destructive=False,
+    tags={"animation"},
+)
+async def render_motion(params: RenderMotionInput) -> RenderMotionResult:
     """Generate a whole animation loop from one rigged sprite — the fast way
     to animate.
 
@@ -166,14 +189,25 @@ async def render_motion(params: RenderMotionInput) -> Any:
             f"those channels did nothing. Rig parts: {', '.join(sorted(known))}."
         )
     if not params.preview:
-        return json.dumps(payload, indent=2)
+        return text_result(payload)
     sheet, scale, _ = filmstrip(images, params.columns)
     payload["preview"] = f"{count} frames at {scale}x"
-    return [json.dumps(payload, indent=2), Image(data=png_bytes(sheet), format="png")]
+    return image_result(
+        payload,
+        json.dumps(payload, indent=2),
+        Image(data=png_bytes(sheet), format="png"),
+    )
 
 
-@tool("motions", MotionsInput, title="Built-in Motions", read_only=True, destructive=False)
-async def motions(params: MotionsInput) -> str:
+@tool(
+    "motions",
+    MotionsInput,
+    title="Built-in Motions",
+    read_only=True,
+    destructive=False,
+    tags={"animation", "reference"},
+)
+async def motions(params: MotionsInput) -> MotionsResult:
     """Look up the built-in motion cycles instead of authoring keyframes by hand.
 
     Without a name: lists every motion with its frame count and what it reads
@@ -182,7 +216,7 @@ async def motions(params: MotionsInput) -> str:
     "Error: ...".
     """
     if params.name is None:
-        return json.dumps({
+        return text_result({
             "motions": [
                 {"name": name, "frames": data["frames"], "notes": data["notes"],
                  "drives": sorted(k for k in data["parts"] if k != "*") or ["* (all parts)"]}
@@ -191,11 +225,11 @@ async def motions(params: MotionsInput) -> str:
             "part_names": list(rig.CONVENTIONAL_PARTS),
             "tip": "Name your rig parts as above and the presets just work. Fetch one by "
                    "name to get its channels, then pass an edited copy as `custom`.",
-        }, indent=2)
+        })
     data = rig.MOTIONS.get(params.name.lower())
     if data is None:
         raise ValueError(
             f"unknown motion '{params.name}'. "
             f"Available: {', '.join(rig.MOTION_NAMES)}."
         )
-    return json.dumps({"name": params.name.lower(), **data}, indent=2)
+    return text_result({"name": params.name.lower(), **data})

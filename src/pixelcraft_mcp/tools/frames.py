@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from typing import Any, List
 
 from fastmcp.utilities.types import Image
 from PIL import Image as PILImage, ImageChops
@@ -12,21 +10,38 @@ from PIL import Image as PILImage, ImageChops
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.schemas import (
     ApplyPaletteInput,
+    ApplyPaletteResult,
     CopyRegionInput,
+    CopyRegionResult,
     DuplicateCanvasInput,
+    DuplicateCanvasResult,
     OnionViewInput,
+    OnionViewResult,
     OutlineInput,
     OutlineMode,
+    OutlineSpriteResult,
     PasteMode,
     ResizeCanvasInput,
+    ResizeCanvasResult,
     ScaleCanvasInput,
+    ScaleCanvasResult,
     ShiftCanvasInput,
+    ShiftCanvasResult,
     ViewFramesInput,
+    ViewFramesResult,
     _ANCHOR_FRACTIONS,
 )
 from pixelcraft_mcp.files import canvas_pixels, load_canvas, load_frames, resolve_canvas
 from pixelcraft_mcp.imageops import dilate, ghost
-from pixelcraft_mcp.preview import auto_scale, filmstrip, png_bytes, preview_image, result
+from pixelcraft_mcp.preview import (
+    auto_scale,
+    filmstrip,
+    image_result,
+    png_bytes,
+    preview_image,
+    result,
+    text_result,
+)
 from pixelcraft_mcp.core.color import color_hex, outline_color, parse_color
 
 
@@ -36,8 +51,9 @@ from pixelcraft_mcp.core.color import color_hex, outline_color, parse_color
     title="Duplicate Canvas",
     destructive=False,
     idempotent=False,
+    tags={"canvas", "animation"},
 )
-async def duplicate_canvas(params: DuplicateCanvasInput) -> str:
+async def duplicate_canvas(params: DuplicateCanvasInput) -> DuplicateCanvasResult:
     """Copy a canvas to a new file — the standard way to start the next
     animation frame from the current one, then edit only what moves.
 
@@ -50,16 +66,16 @@ async def duplicate_canvas(params: DuplicateCanvasInput) -> str:
         raise ValueError(f"'{dest}' already exists. Pass overwrite=true to replace it.")
     dest.parent.mkdir(parents=True, exist_ok=True)
     img.save(dest)
-    return json.dumps({
+    return text_result({
         "source": params.path,
         "canvas": str(dest),
         "width": img.width,
         "height": img.height,
-    }, indent=2)
+    })
 
 
-@tool("copy_region", CopyRegionInput, title="Copy Region", batch=True)
-async def copy_region(params: CopyRegionInput) -> Any:
+@tool("copy_region", CopyRegionInput, title="Copy Region", batch=True, tags={"canvas"})
+async def copy_region(params: CopyRegionInput) -> CopyRegionResult:
     """Copy a rectangular region from one canvas onto another (or within the
     same canvas) — for moving limbs between frames, stamping repeated parts,
     or compositing a sprite onto a background.
@@ -111,8 +127,15 @@ async def copy_region(params: CopyRegionInput) -> Any:
     return result(payload, dest, params, dest_before)
 
 
-@tool("shift_canvas", ShiftCanvasInput, title="Shift Canvas", idempotent=False, batch=True)
-async def shift_canvas(params: ShiftCanvasInput) -> Any:
+@tool(
+    "shift_canvas",
+    ShiftCanvasInput,
+    title="Shift Canvas",
+    idempotent=False,
+    batch=True,
+    tags={"canvas"},
+)
+async def shift_canvas(params: ShiftCanvasInput) -> ShiftCanvasResult:
     """Shift the whole canvas by (dx, dy) pixels — quick motion between
     animation frames (bobbing, jumping, sliding).
 
@@ -139,8 +162,9 @@ async def shift_canvas(params: ShiftCanvasInput) -> Any:
     title="Resize Canvas Bounds",
     idempotent=False,
     batch=True,
+    tags={"canvas"},
 )
-async def resize_canvas(params: ResizeCanvasInput) -> Any:
+async def resize_canvas(params: ResizeCanvasInput) -> ResizeCanvasResult:
     """Change the canvas bounds without scaling the art — grow the canvas
     (new space is transparent) or crop it, with the existing art held at the
     chosen anchor.
@@ -172,8 +196,9 @@ async def resize_canvas(params: ResizeCanvasInput) -> Any:
     title="Scale Canvas Art",
     idempotent=False,
     batch=True,
+    tags={"canvas"},
 )
-async def scale_canvas(params: ScaleCanvasInput) -> Any:
+async def scale_canvas(params: ScaleCanvasInput) -> ScaleCanvasResult:
     """Rescale the canvas and its art to new dimensions with nearest-neighbor
     sampling (no blurring).
 
@@ -189,8 +214,14 @@ async def scale_canvas(params: ScaleCanvasInput) -> Any:
     return result(payload, scaled, params, before)
 
 
-@tool("apply_palette", ApplyPaletteInput, title="Apply Palette", batch=True)
-async def apply_palette(params: ApplyPaletteInput) -> Any:
+@tool(
+    "apply_palette",
+    ApplyPaletteInput,
+    title="Apply Palette",
+    batch=True,
+    tags={"craft", "drawing"},
+)
+async def apply_palette(params: ApplyPaletteInput) -> ApplyPaletteResult:
     """Snap every opaque pixel to the nearest color in a given palette —
     enforce a consistent game palette across sprites or clean up stray colors.
 
@@ -227,8 +258,14 @@ async def apply_palette(params: ApplyPaletteInput) -> Any:
     return result(payload, img, params, before)
 
 
-@tool("outline_sprite", OutlineInput, title="Outline Sprite", batch=True)
-async def outline_sprite(params: OutlineInput) -> Any:
+@tool(
+    "outline_sprite",
+    OutlineInput,
+    title="Outline Sprite",
+    batch=True,
+    tags={"craft", "drawing"},
+)
+async def outline_sprite(params: OutlineInput) -> OutlineSpriteResult:
     """Draw a 1px outline around all opaque art on the canvas — the classic
     finishing pass that makes sprites pop against any background.
 
@@ -294,8 +331,9 @@ async def outline_sprite(params: OutlineInput) -> Any:
     title="Onion-Skin View",
     read_only=True,
     destructive=False,
+    tags={"animation", "inspection"},
 )
-async def onion_view(params: OnionViewInput) -> Any:
+async def onion_view(params: OnionViewInput) -> OnionViewResult:
     """Render the current frame over faded ghosts of up to 3 earlier frames —
     onion-skinning, the standard way to judge motion between animation frames.
 
@@ -313,11 +351,17 @@ async def onion_view(params: OnionViewInput) -> Any:
         composite.alpha_composite(ghost(frame, opacity, tint))
     composite.alpha_composite(current)
     scale = params.scale or auto_scale(composite)
+    payload = {
+        "canvas": params.path,
+        "previous_paths": list(params.previous_paths),
+        "ghosts": len(ghosts),
+        "scale": scale,
+    }
     summary = (
         f"{Path(params.path).name} over {len(ghosts)} ghost frame(s) "
         f"({', '.join(Path(fp).name for fp in params.previous_paths)}), shown at {scale}x"
     )
-    return [summary, preview_image(composite, scale)]
+    return image_result(payload, summary, preview_image(composite, scale))
 
 
 @tool(
@@ -326,8 +370,9 @@ async def onion_view(params: OnionViewInput) -> Any:
     title="View Frames Filmstrip",
     read_only=True,
     destructive=False,
+    tags={"animation", "inspection"},
 )
-async def view_frames(params: ViewFramesInput) -> Any:
+async def view_frames(params: ViewFramesInput) -> ViewFramesResult:
     """Render several same-size canvases side by side as one filmstrip image —
     review a whole animation or sprite set at a glance.
 
@@ -338,6 +383,12 @@ async def view_frames(params: ViewFramesInput) -> Any:
     """
     frames = load_frames(params.frame_paths)
     sheet, scale, cols = filmstrip(frames, params.columns, params.scale)
+    payload = {
+        "frame_paths": list(params.frame_paths),
+        "frames": len(frames),
+        "scale": scale,
+        "columns": cols,
+    }
     order = " | ".join(f"{i + 1}: {Path(fp).name}" for i, fp in enumerate(params.frame_paths))
     summary = f"{len(frames)} frames at {scale}x, {cols} per row — {order}"
-    return [summary, Image(data=png_bytes(sheet), format="png")]
+    return image_result(payload, summary, Image(data=png_bytes(sheet), format="png"))

@@ -10,12 +10,19 @@ import unittest
 from pathlib import Path
 
 from fastmcp import Client
+from fastmcp.skills import SkillsClientExtension
 from PIL import Image
 
+from pixelcraft_mcp.data.guides import GUIDES
+from pixelcraft_mcp.data.palettes import PALETTES
 from pixelcraft_mcp.server import mcp
+from pixelcraft_mcp.skills import SKILL_NAME
 
 EXPECTED_TOOL_COUNT = 39
-EXPECTED_OUTPUT_SCHEMA_TOOLS = 11
+EXPECTED_OUTPUT_SCHEMA_TOOLS = 39
+CAPABILITY_TAGS = {
+    "craft", "drawing", "canvas", "animation", "inspection", "export", "reference",
+}
 
 
 def list_tools():
@@ -26,10 +33,31 @@ def list_tools():
     return asyncio.run(run())
 
 
-def call(name, params):
+def call(name, params, *, raise_on_error=True):
     async def run():
         async with Client(mcp) as client:
-            return await client.call_tool(name, {"params": params})
+            return await client.call_tool(
+                name, {"params": params}, raise_on_error=raise_on_error
+            )
+
+    return asyncio.run(run())
+
+
+def server_session():
+    """Instructions and serverInfo as a client sees them."""
+    async def run():
+        async with Client(mcp) as client:
+            return client.instructions, client.server_info
+
+    return asyncio.run(run())
+
+
+def tool_tags():
+    """Server-side tags, which the MCP wire schema does not carry."""
+    names = [t.name for t in list_tools()]
+
+    async def run():
+        return {name: (await mcp.get_tool(name)).tags for name in names}
 
     return asyncio.run(run())
 
@@ -45,12 +73,60 @@ class ToolSurfaceTest(unittest.TestCase):
     def test_every_tool_has_description_and_params_schema(self):
         for tool in list_tools():
             self.assertTrue(tool.description and tool.description.strip(), tool.name)
+            self.assertTrue(tool.title and tool.title.strip(), tool.name)
             props = tool.input_schema.get("properties", {})
             self.assertIn("params", props, tool.name)
 
     def test_output_schema_count(self):
         with_schema = [t.name for t in list_tools() if t.output_schema]
         self.assertEqual(len(with_schema), EXPECTED_OUTPUT_SCHEMA_TOOLS)
+
+    def test_output_schemas_describe_data_payloads(self):
+        tools = {t.name: t for t in list_tools()}
+        expected = {
+            "create_canvas": {"canvas", "width", "height", "background"},
+            "draw_rect": {"canvas", "rect", "color", "filled", "preview"},
+            "draw_curve": {"canvas", "from", "to", "kind", "pixels_drawn"},
+            "batch": {"canvas", "ok", "pixels_changed", "failed"},
+            "view_canvas": {"canvas", "width", "height", "scale", "grid"},
+            "canvas_info": {
+                "canvas", "width", "height", "unique_colors",
+                "has_transparency", "top_colors",
+            },
+            "export_png": {"source", "exported", "scale", "width", "height"},
+            "define_rig": {
+                "rig", "source", "frame_size", "parts", "uncovered_pixels", "warning",
+            },
+            "render_motion": {
+                "rig", "source", "motion", "frames", "frame_size", "ground_lock",
+                "out_dir", "frame_paths", "next", "unused_motion_parts", "preview",
+            },
+            "palettes": {"palettes", "tip", "name", "colors", "notes"},
+        }
+        for name, fields in expected.items():
+            schema = tools[name].output_schema
+            self.assertEqual(schema["type"], "object", name)
+            self.assertTrue(fields <= set(schema["properties"]), name)
+        for name in ("guide", "ascii_view"):
+            self.assertEqual(set(tools[name].output_schema["properties"]), {"result"}, name)
+
+    def test_server_instructions_and_info(self):
+        instructions, info = server_session()
+        self.assertIn("guide", instructions)
+        self.assertIn("batch", instructions)
+        self.assertEqual(info.name, "pixelcraft_mcp")
+        self.assertIn("pixel art", info.description.lower())
+        self.assertEqual(info.website_url, "https://github.com/onlygummy/pixelcraft-mcp")
+
+    def test_tools_have_capability_tags(self):
+        tags = tool_tags()
+        self.assertEqual(tags["batch"], {"craft", "drawing"})
+        self.assertEqual(tags["create_canvas"], {"drawing", "canvas"})
+        self.assertEqual(tags["export_gif"], {"export", "animation"})
+        self.assertEqual(tags["guide"], {"craft", "reference"})
+        for name, value in tags.items():
+            self.assertTrue(value, name)
+            self.assertTrue(value <= CAPABILITY_TAGS, name)
 
 
 class PreviewTest(unittest.TestCase):
@@ -66,6 +142,8 @@ class PreviewTest(unittest.TestCase):
         res = call("create_canvas", {"path": str(self.canvas), "width": 8, "height": 8})
         payload = json.loads(res.content[0].text)
         self.assertEqual((payload["width"], payload["height"]), (8, 8))
+        self.assertEqual(res.structured_content, payload)
+        self.assertFalse(res.is_error)
         self.assertTrue(self.canvas.exists())
 
     def test_preview_diff_returns_cropped_image(self):
@@ -78,9 +156,24 @@ class PreviewTest(unittest.TestCase):
         self.assertEqual(kinds, ["TextContent", "ImageContent"])
         payload = json.loads(res.content[0].text)
         self.assertIn("changed region", payload["preview"])
+        self.assertEqual(res.structured_content, payload)
+
+    def test_view_canvas_returns_structured_summary(self):
+        call("create_canvas", {"path": str(self.canvas), "width": 8, "height": 8})
+        res = call("view_canvas", {"path": str(self.canvas), "grid": True})
+        self.assertEqual([type(item).__name__ for item in res.content],
+                         ["TextContent", "ImageContent"])
+        self.assertEqual(res.structured_content["width"], 8)
+        self.assertTrue(res.structured_content["grid"])
 
     def test_missing_canvas_returns_error_text(self):
-        res = call("canvas_info", {"path": str(self.dir / "nope.png")})
+        res = call(
+            "canvas_info",
+            {"path": str(self.dir / "nope.png")},
+            raise_on_error=False,
+        )
+        self.assertTrue(res.is_error)
+        self.assertIsNone(res.structured_content)
         self.assertTrue(res.content[0].text.startswith("Error: No canvas at"))
 
 
@@ -106,7 +199,10 @@ class BatchAndExportTest(unittest.TestCase):
         payload = json.loads(res.content[0].text)
         self.assertEqual(payload["ok"], 2)
         self.assertEqual(payload["pixels_changed"], 16)
-        info = json.loads(call("canvas_info", {"path": str(self.canvas)}).content[0].text)
+        self.assertEqual(res.structured_content, payload)
+        info_res = call("canvas_info", {"path": str(self.canvas)})
+        info = json.loads(info_res.content[0].text)
+        self.assertEqual(info_res.structured_content, info)
         counts = {item["color"]: item["count"] for item in info["top_colors"]}
         self.assertEqual(counts.get("#00ff00"), 16)
 
@@ -123,12 +219,17 @@ class BatchAndExportTest(unittest.TestCase):
         self.assertEqual(payload["ok"], 1)
         self.assertEqual(len(payload["failed"]), 1)
         self.assertIn("no pixels of color", payload["failed"][0])
+        self.assertEqual(res.structured_content, payload)
+        self.assertFalse(res.is_error)
 
     def test_batch_rejects_unknown_operation(self):
-        res = call("batch", {
-            "path": str(self.canvas),
-            "operations": [{"op": "teleport", "params": {}}],
-        })
+        res = call(
+            "batch",
+            {"path": str(self.canvas), "operations": [{"op": "teleport", "params": {}}]},
+            raise_on_error=False,
+        )
+        self.assertTrue(res.is_error)
+        self.assertIsNone(res.structured_content)
         self.assertTrue(res.content[0].text.startswith("Error: unknown operation"))
 
     def test_export_png_upscales_nearest(self):
@@ -138,10 +239,67 @@ class BatchAndExportTest(unittest.TestCase):
         res = call("export_png", {"path": str(self.canvas), "out_path": str(out), "scale": 4})
         payload = json.loads(res.content[0].text)
         self.assertEqual((payload["width"], payload["height"]), (32, 32))
+        self.assertEqual(res.structured_content, payload)
         with Image.open(out) as img:
             self.assertEqual(img.size, (32, 32))
             self.assertEqual(img.getpixel((0, 0))[:3], (255, 0, 0))
             self.assertEqual(img.getpixel((7, 0))[:3], (0, 0, 255))
+
+
+class CraftToolsTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.canvas = self.dir / "craft.png"
+        call("create_canvas", {"path": str(self.canvas), "width": 16, "height": 16})
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_grid_ramp_spaa_and_lint_tools_run(self):
+        ramp = call("build_ramp", {"color": "#c22e2e"})
+        self.assertEqual(len(ramp.structured_content["ramp"]), 5)
+
+        painted = call("paint_grid", {
+            "path": str(self.canvas), "x": 0, "y": 0,
+            "rows": ["XX", "X."], "legend": {"X": "#c22e2e"},
+        })
+        self.assertEqual(painted.structured_content["pixels_drawn"], 3)
+
+        view = call("ascii_view", {"path": str(self.canvas), "width": 2, "height": 2})
+        self.assertIn("#c22e2e", view.content[0].text)
+
+        spaa = call("apply_spaa", {"path": str(self.canvas)})
+        self.assertGreater(spaa.structured_content["edge_pixels"], 0)
+
+        report = call("lint", {"path": str(self.canvas), "fix": True})
+        self.assertIn("score", report.structured_content)
+
+
+class ReferenceAndSkillTest(unittest.TestCase):
+    def test_palettes_and_guide_results(self):
+        pal_res = call("palettes", {})
+        self.assertEqual(len(pal_res.structured_content["palettes"]), len(PALETTES))
+        guide_res = call("guide", {"topic": "workflow"})
+        self.assertEqual(guide_res.content[0].text, GUIDES["workflow"])
+        self.assertFalse(guide_res.is_error)
+
+    def test_skill_lists_and_reads_shared_guide_data(self):
+        async def run():
+            async with Client(mcp, extensions=[SkillsClientExtension()]) as client:
+                entries = await client.list_skills()
+                skill_md = await client.read_resource(f"skill://{SKILL_NAME}/SKILL.md")
+                anim_md = await client.read_resource(f"skill://{SKILL_NAME}/animation.md")
+                palettes_md = await client.read_resource(f"skill://{SKILL_NAME}/palettes.md")
+                return entries, skill_md, anim_md, palettes_md
+
+        entries, skill_md, anim_md, palettes_md = asyncio.run(run())
+        uris = [entry.uri for entry in entries]
+        self.assertIn(f"skill://{SKILL_NAME}/SKILL.md", uris)
+        self.assertIn(GUIDES["workflow"].strip(), skill_md[0].text)
+        self.assertIn(GUIDES["animation"].strip(), anim_md[0].text)
+        for palette in PALETTES.values():
+            self.assertIn(palette["colors"][0], palettes_md[0].text)
 
 
 if __name__ == "__main__":
