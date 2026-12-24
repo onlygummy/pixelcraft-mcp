@@ -324,6 +324,45 @@ class LoopCheckTest(unittest.TestCase):
         self.assertEqual(res.structured_content["loop"]["seam"]["verdict"], "jump")
 
 
+class RenderMotionTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.canvas = self.dir / "sprite.png"
+        self.rig = self.dir / "sprite_rig.json"
+        call("create_canvas", {"path": str(self.canvas), "width": 16, "height": 16})
+        call("draw_rect", {
+            "path": str(self.canvas), "x": 5, "y": 5, "width": 6, "height": 6,
+            "color": "crimson", "filled": True,
+        })
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_render_motion_reports_clean_loop(self):
+        defined = call("define_rig", {
+            "rig_path": str(self.rig),
+            "source": str(self.canvas),
+            "parts": [{"name": "body", "x": 5, "y": 5, "width": 6, "height": 6}],
+            "preview": False,
+        })
+        self.assertFalse(defined.is_error)
+        out_dir = self.dir / "frames"
+        res = call("render_motion", {
+            "rig_path": str(self.rig),
+            "motion": "bob",
+            "out_dir": str(out_dir),
+            "preview": False,
+        })
+        payload = json.loads(res.content[0].text)
+        self.assertFalse(res.is_error)
+        self.assertEqual(payload["motion"], "bob")
+        self.assertEqual(payload["frames"], 4)
+        self.assertEqual(payload["loop"]["seam"]["verdict"], "clean")
+        self.assertEqual(res.structured_content, payload)
+        self.assertEqual(len(list(out_dir.glob("frame_f*.png"))), 4)
+
+
 class ReferenceAndSkillTest(unittest.TestCase):
     def test_palettes_and_guide_results(self):
         pal_res = call("palettes", {})

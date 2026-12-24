@@ -13,7 +13,7 @@
 
 - Use `uv run`; a bare `python` has none of the dependencies installed.
 - Sync dependencies: `uv sync`.
-- Run all tests: `uv run python -m unittest discover -s tests`. Use unittest, not pytest. The 56 tests need no network or running server; `tests/test_server.py` drives the FastMCP app in memory through `fastmcp.Client`.
+- Run all tests: `uv run python -m unittest discover -s tests`. Use unittest, not pytest. The 59 tests need no network or running server; `tests/test_server.py` drives the FastMCP app in memory through `fastmcp.Client`.
 - Run one test file: `uv run python tests/test_server.py` (each test file has a `unittest.main()` guard), or `uv run python -m unittest discover -s tests -p test_rig.py`.
 - Run the server over stdio: `uv run pixelcraft-mcp` or `uv run -m pixelcraft_mcp`. It blocks waiting for a client, so starting it to "check for errors" looks like a hang.
 - Build: `uv build` writes the sdist and wheel to `dist/`. `uv publish` uploads to PyPI.
