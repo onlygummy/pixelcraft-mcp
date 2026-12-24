@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import functools
 import inspect
-from typing import Any, Awaitable, Callable, TypeVar, get_type_hints
+from collections.abc import Awaitable, Callable
+from typing import Any, TypeVar, cast
 
 from fastmcp import FastMCP
 from fastmcp.skills.provider import SkillCatalogProvider
@@ -51,6 +52,7 @@ def tool(
     model: type[BaseModel],
     *,
     title: str,
+    result: type[BaseModel] | None = None,
     read_only: bool = False,
     destructive: bool = True,
     idempotent: bool = True,
@@ -59,27 +61,37 @@ def tool(
 ) -> Callable[[F], F]:
     """Register an async pixel tool that takes one Pydantic model argument.
 
-    The function's return annotation is its result model (or `str` for
-    prose-only tools), which FastMCP turns into the MCP outputSchema. Tags
-    group tools by capability for visibility and discovery.
+    `result` is the pydantic result model FastMCP turns into the MCP
+    outputSchema; omit it for prose-only tools, whose output is a plain string
+    wrapped as `{"result": ...}`. Tool bodies return a ToolResult envelope and
+    raise on failure. Tags group tools by capability for visibility and
+    discovery.
     """
 
     def decorator(fn: F) -> F:
-        # A pydantic result model drives the outputSchema; str is for prose.
-        return_annotation = get_type_hints(fn).get("return", Any)
+        # A pydantic result model drives the outputSchema; None means prose.
+        return_annotation: Any = result if result is not None else str
 
         @functools.wraps(fn)
         async def guarded(params: Any) -> Any:
             try:
                 return await fn(params)
-            except Exception as exc:
+            # Error contract: any tool failure becomes the "Error: ..." result.
+            except Exception as exc:  # noqa: BLE001
                 return error_result(exc)
 
         # The wrapper takes over error handling only; keep the schema identical
         # to the declared signature (params: <Model>) -> <return annotation>.
-        guarded.__annotations__ = {"params": model, "return": return_annotation}
-        guarded.__signature__ = inspect.Signature(
-            [inspect.Parameter("params", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=model)],
+        # functools.wraps types `guarded` as _Wrapped, which hides function
+        # dunders like __signature__ from the type checker, so set them via Any.
+        wrapped: Any = guarded
+        wrapped.__annotations__ = {"params": model, "return": return_annotation}
+        wrapped.__signature__ = inspect.Signature(
+            [
+                inspect.Parameter(
+                    "params", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=model
+                )
+            ],
             return_annotation=return_annotation,
         )
         if batch:
@@ -95,6 +107,7 @@ def tool(
                 "openWorldHint": False,
             },
         )(guarded)
-        return registered  # type: ignore[return-value]
+        # FastMCP returns the registered function; keep the declared callable type.
+        return cast(F, registered)
 
     return decorator

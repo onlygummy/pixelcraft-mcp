@@ -18,6 +18,7 @@ from pixelcraft_mcp.schemas.base import (
 )
 from pixelcraft_mcp.schemas.batch import BatchInput, BatchOperation, BatchResult
 from pixelcraft_mcp.schemas.canvas import (
+    _TRANSPOSE,
     CanvasInfoResult,
     ColorCount,
     CreateCanvasInput,
@@ -40,7 +41,6 @@ from pixelcraft_mcp.schemas.canvas import (
     TransformOp,
     ViewCanvasResult,
     ViewInput,
-    _TRANSPOSE,
 )
 from pixelcraft_mcp.schemas.craft import (
     AsciiViewInput,
@@ -87,6 +87,7 @@ from pixelcraft_mcp.schemas.export import (
     SliceSpritesheetResult,
 )
 from pixelcraft_mcp.schemas.frames import (
+    _ANCHOR_FRACTIONS,
     Anchor,
     ApplyPaletteInput,
     ApplyPaletteResult,
@@ -113,20 +114,19 @@ from pixelcraft_mcp.schemas.frames import (
     ShiftCanvasResult,
     ViewFramesInput,
     ViewFramesResult,
-    _ANCHOR_FRACTIONS,
 )
 from pixelcraft_mcp.schemas.reference import (
     GuideInput,
-    PaletteSummary,
     PalettesInput,
     PalettesResult,
+    PaletteSummary,
 )
 from pixelcraft_mcp.schemas.rig import (
     DefineRigInput,
     DefineRigResult,
-    MotionSummary,
     MotionsInput,
     MotionsResult,
+    MotionSummary,
     PartAnchor,
     RenderMotionInput,
     RenderMotionResult,
@@ -134,8 +134,9 @@ from pixelcraft_mcp.schemas.rig import (
 )
 
 __all__ = [
-    "Anchor",
     "_ANCHOR_FRACTIONS",
+    "_TRANSPOSE",
+    "Anchor",
     "ApplyPaletteInput",
     "ApplyPaletteResult",
     "AsciiViewInput",
@@ -245,5 +246,4 @@ __all__ = [
     "ViewFramesInput",
     "ViewFramesResult",
     "ViewInput",
-    "_TRANSPOSE",
 ]

@@ -4,10 +4,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from PIL import Image as PILImage, ImageDraw
+from PIL import Image as PILImage
+from PIL import ImageDraw
 
 from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.core.color import color_hex, parse_color
+from pixelcraft_mcp.files import canvas_pixels, load_canvas, resolve_canvas
+from pixelcraft_mcp.imageops import load_pixels
+from pixelcraft_mcp.preview import ToolResult, result
 from pixelcraft_mcp.schemas import (
+    _TRANSPOSE,
     CreateCanvasInput,
     CreateCanvasResult,
     DrawEllipseInput,
@@ -24,22 +30,19 @@ from pixelcraft_mcp.schemas import (
     ReplaceColorResult,
     TransformCanvasResult,
     TransformInput,
-    _TRANSPOSE,
 )
-from pixelcraft_mcp.files import canvas_pixels, load_canvas, resolve_canvas
-from pixelcraft_mcp.preview import result
-from pixelcraft_mcp.core.color import color_hex, parse_color
 
 
 @tool(
     "create_canvas",
     CreateCanvasInput,
     title="Create Pixel Canvas",
+    result=CreateCanvasResult,
     destructive=False,
     idempotent=False,
     tags={"drawing", "canvas"},
 )
-async def create_canvas(params: CreateCanvasInput) -> CreateCanvasResult:
+async def create_canvas(params: CreateCanvasInput) -> ToolResult:
     """Create a new pixel art canvas saved as a PNG file.
 
     The canvas is true-size (one canvas pixel = one image pixel); keep sprites
@@ -53,8 +56,7 @@ async def create_canvas(params: CreateCanvasInput) -> CreateCanvasResult:
     p = resolve_canvas(params.path, must_exist=False)
     if p.exists() and not params.overwrite:
         raise ValueError(
-            f"'{p}' already exists. Pass overwrite=true to replace it, "
-            "or choose a different path."
+            f"'{p}' already exists. Pass overwrite=true to replace it, or choose a different path."
         )
     bg = parse_color(params.background)
     img = PILImage.new("RGBA", (params.width, params.height), bg)
@@ -69,8 +71,15 @@ async def create_canvas(params: CreateCanvasInput) -> CreateCanvasResult:
     return result(payload, img, params)
 
 
-@tool("draw_pixels", DrawPixelsInput, title="Draw Pixels", batch=True, tags={"drawing"})
-async def draw_pixels(params: DrawPixelsInput) -> DrawPixelsResult:
+@tool(
+    "draw_pixels",
+    DrawPixelsInput,
+    title="Draw Pixels",
+    result=DrawPixelsResult,
+    batch=True,
+    tags={"drawing"},
+)
+async def draw_pixels(params: DrawPixelsInput) -> ToolResult:
     """Set individual pixels on a canvas in one batch.
 
     Each point may carry its own color; points without one use the batch
@@ -84,7 +93,7 @@ async def draw_pixels(params: DrawPixelsInput) -> DrawPixelsResult:
     p, img, before = load_canvas(params.path)
     default = parse_color(params.color)
     cache: dict[str, tuple[int, int, int, int]] = {}
-    px = img.load()
+    px = load_pixels(img)
     drawn = skipped = 0
     for point in params.pixels:
         if point.x >= img.width or point.y >= img.height:
@@ -113,8 +122,15 @@ async def draw_pixels(params: DrawPixelsInput) -> DrawPixelsResult:
     return result(payload, img, params, before)
 
 
-@tool("draw_line", DrawLineInput, title="Draw Line", batch=True, tags={"drawing"})
-async def draw_line(params: DrawLineInput) -> DrawLineResult:
+@tool(
+    "draw_line",
+    DrawLineInput,
+    title="Draw Line",
+    result=DrawLineResult,
+    batch=True,
+    tags={"drawing"},
+)
+async def draw_line(params: DrawLineInput) -> ToolResult:
     """Draw a straight line between two points on a canvas.
 
     Endpoints may lie outside the canvas; the visible segment is drawn.
@@ -126,7 +142,8 @@ async def draw_line(params: DrawLineInput) -> DrawLineResult:
     draw = ImageDraw.Draw(img)
     draw.line(
         [(params.x0, params.y0), (params.x1, params.y1)],
-        fill=color, width=params.thickness,
+        fill=color,
+        width=params.thickness,
     )
     img.save(p)
     payload = {
@@ -137,8 +154,15 @@ async def draw_line(params: DrawLineInput) -> DrawLineResult:
     return result(payload, img, params, before)
 
 
-@tool("draw_rect", DrawRectInput, title="Draw Rectangle", batch=True, tags={"drawing"})
-async def draw_rect(params: DrawRectInput) -> DrawRectResult:
+@tool(
+    "draw_rect",
+    DrawRectInput,
+    title="Draw Rectangle",
+    result=DrawRectResult,
+    batch=True,
+    tags={"drawing"},
+)
+async def draw_rect(params: DrawRectInput) -> ToolResult:
     """Draw a filled or outlined rectangle on a canvas.
 
     (x, y) is the top-left corner; width/height are in pixels. Drawing
@@ -164,8 +188,15 @@ async def draw_rect(params: DrawRectInput) -> DrawRectResult:
     return result(payload, img, params, before)
 
 
-@tool("draw_ellipse", DrawEllipseInput, title="Draw Ellipse", batch=True, tags={"drawing"})
-async def draw_ellipse(params: DrawEllipseInput) -> DrawEllipseResult:
+@tool(
+    "draw_ellipse",
+    DrawEllipseInput,
+    title="Draw Ellipse",
+    result=DrawEllipseResult,
+    batch=True,
+    tags={"drawing"},
+)
+async def draw_ellipse(params: DrawEllipseInput) -> ToolResult:
     """Draw a filled or outlined ellipse inside a bounding box on a canvas.
 
     (x, y) is the bounding box's top-left corner; equal width and height give
@@ -191,8 +222,15 @@ async def draw_ellipse(params: DrawEllipseInput) -> DrawEllipseResult:
     return result(payload, img, params, before)
 
 
-@tool("flood_fill", FloodFillInput, title="Flood Fill", batch=True, tags={"drawing"})
-async def flood_fill(params: FloodFillInput) -> FloodFillResult:
+@tool(
+    "flood_fill",
+    FloodFillInput,
+    title="Flood Fill",
+    result=FloodFillResult,
+    batch=True,
+    tags={"drawing"},
+)
+async def flood_fill(params: FloodFillInput) -> ToolResult:
     """Flood-fill the contiguous region containing (x, y), like a paint bucket.
 
     Fills all connected pixels that exactly match the seed pixel's color.
@@ -202,8 +240,7 @@ async def flood_fill(params: FloodFillInput) -> FloodFillResult:
     p, img, before = load_canvas(params.path)
     if params.x >= img.width or params.y >= img.height:
         raise ValueError(
-            f"seed point ({params.x},{params.y}) is outside the "
-            f"{img.width}x{img.height} canvas."
+            f"seed point ({params.x},{params.y}) is outside the {img.width}x{img.height} canvas."
         )
     color = parse_color(params.color)
     ImageDraw.floodfill(img, (params.x, params.y), color)
@@ -216,8 +253,15 @@ async def flood_fill(params: FloodFillInput) -> FloodFillResult:
     return result(payload, img, params, before)
 
 
-@tool("replace_color", ReplaceColorInput, title="Replace Color", batch=True, tags={"drawing"})
-async def replace_color(params: ReplaceColorInput) -> ReplaceColorResult:
+@tool(
+    "replace_color",
+    ReplaceColorInput,
+    title="Replace Color",
+    result=ReplaceColorResult,
+    batch=True,
+    tags={"drawing"},
+)
+async def replace_color(params: ReplaceColorInput) -> ToolResult:
     """Replace every pixel of one exact color with another across the canvas.
 
     Useful for palette swaps and recoloring sprites. Matching is exact RGBA.
@@ -249,11 +293,12 @@ async def replace_color(params: ReplaceColorInput) -> ReplaceColorResult:
     "transform_canvas",
     TransformInput,
     title="Transform Canvas",
+    result=TransformCanvasResult,
     idempotent=False,
     batch=True,
     tags={"canvas"},
 )
-async def transform_canvas(params: TransformInput) -> TransformCanvasResult:
+async def transform_canvas(params: TransformInput) -> ToolResult:
     """Flip or rotate the entire canvas in place.
 
     Operations: flip_horizontal, flip_vertical, rotate_90_cw, rotate_90_ccw,

@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import List, Optional
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -16,10 +15,12 @@ class DuplicateCanvasInput(BaseModel):
 
     path: str = Field(..., description="Source canvas path ending in .png")
     dest_path: str = Field(..., description="Destination path ending in .png")
-    overwrite: bool = Field(default=False, description="Replace the destination if it already exists")
+    overwrite: bool = Field(
+        default=False, description="Replace the destination if it already exists"
+    )
 
 
-class PasteMode(str, Enum):
+class PasteMode(StrEnum):
     REPLACE = "replace"
     OVER = "over"
 
@@ -29,11 +30,15 @@ class CopyRegionInput(CanvasOp):
     y: int = Field(..., ge=0, description="Source region top edge Y")
     width: int = Field(..., ge=1, description="Region width in pixels")
     height: int = Field(..., ge=1, description="Region height in pixels")
-    dest_path: Optional[str] = Field(
+    dest_path: str | None = Field(
         default=None, description="Destination canvas; omit to copy within the source canvas"
     )
-    dest_x: int = Field(..., description="Destination X for the region's top-left (may be negative; clips)")
-    dest_y: int = Field(..., description="Destination Y for the region's top-left (may be negative; clips)")
+    dest_x: int = Field(
+        ..., description="Destination X for the region's top-left (may be negative; clips)"
+    )
+    dest_y: int = Field(
+        ..., description="Destination Y for the region's top-left (may be negative; clips)"
+    )
     mode: PasteMode = Field(
         default=PasteMode.OVER,
         description="'over' composites respecting transparency; 'replace' overwrites the rect including alpha",
@@ -41,12 +46,18 @@ class CopyRegionInput(CanvasOp):
 
 
 class ShiftCanvasInput(CanvasOp):
-    dx: int = Field(..., ge=-MAX_DIM, le=MAX_DIM, description="Horizontal shift in pixels (positive = right)")
-    dy: int = Field(..., ge=-MAX_DIM, le=MAX_DIM, description="Vertical shift in pixels (positive = down)")
-    wrap: bool = Field(default=False, description="Wrap pixels around edges instead of shifting them off-canvas")
+    dx: int = Field(
+        ..., ge=-MAX_DIM, le=MAX_DIM, description="Horizontal shift in pixels (positive = right)"
+    )
+    dy: int = Field(
+        ..., ge=-MAX_DIM, le=MAX_DIM, description="Vertical shift in pixels (positive = down)"
+    )
+    wrap: bool = Field(
+        default=False, description="Wrap pixels around edges instead of shifting them off-canvas"
+    )
 
 
-class Anchor(str, Enum):
+class Anchor(StrEnum):
     TOP_LEFT = "top_left"
     TOP = "top"
     TOP_RIGHT = "top_right"
@@ -59,9 +70,15 @@ class Anchor(str, Enum):
 
 
 _ANCHOR_FRACTIONS = {
-    Anchor.TOP_LEFT: (0.0, 0.0), Anchor.TOP: (0.5, 0.0), Anchor.TOP_RIGHT: (1.0, 0.0),
-    Anchor.LEFT: (0.0, 0.5), Anchor.CENTER: (0.5, 0.5), Anchor.RIGHT: (1.0, 0.5),
-    Anchor.BOTTOM_LEFT: (0.0, 1.0), Anchor.BOTTOM: (0.5, 1.0), Anchor.BOTTOM_RIGHT: (1.0, 1.0),
+    Anchor.TOP_LEFT: (0.0, 0.0),
+    Anchor.TOP: (0.5, 0.0),
+    Anchor.TOP_RIGHT: (1.0, 0.0),
+    Anchor.LEFT: (0.0, 0.5),
+    Anchor.CENTER: (0.5, 0.5),
+    Anchor.RIGHT: (1.0, 0.5),
+    Anchor.BOTTOM_LEFT: (0.0, 1.0),
+    Anchor.BOTTOM: (0.5, 1.0),
+    Anchor.BOTTOM_RIGHT: (1.0, 1.0),
 }
 
 
@@ -80,13 +97,15 @@ class ScaleCanvasInput(CanvasOp):
 
 
 class ApplyPaletteInput(CanvasOp):
-    palette: List[str] = Field(
-        ..., min_length=1, max_length=64,
+    palette: list[str] = Field(
+        ...,
+        min_length=1,
+        max_length=64,
         description="Allowed colors (hex or CSS names); every opaque pixel snaps to the nearest one",
     )
 
 
-class OutlineMode(str, Enum):
+class OutlineMode(StrEnum):
     SOLID = "solid"
     SELECTIVE = "selective"
 
@@ -100,7 +119,7 @@ class OutlineInput(CanvasOp):
     mode: OutlineMode = Field(
         default=OutlineMode.SOLID,
         description="'solid' uses one color; 'selective' colors each outline pixel a "
-                    "darkened, cooled version of the art it touches (softer, pro look)",
+        "darkened, cooled version of the art it touches (softer, pro look)",
     )
 
 
@@ -108,16 +127,20 @@ class OnionViewInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     path: str = Field(..., description="Current frame canvas path ending in .png")
-    previous_paths: List[str] = Field(
-        ..., min_length=1, max_length=3,
+    previous_paths: list[str] = Field(
+        ...,
+        min_length=1,
+        max_length=3,
         description="Earlier frames, most recent first; drawn as fading ghosts under the current frame",
     )
-    tint: Optional[str] = Field(
+    tint: str | None = Field(
         default=None,
         description="Optional color for ghost silhouettes (e.g. '#ff00ff'); omit to show dimmed originals",
     )
-    scale: Optional[int] = Field(
-        default=None, ge=1, le=64,
+    scale: int | None = Field(
+        default=None,
+        ge=1,
+        le=64,
         description="Display scale; omit to auto-fit to ~512px",
     )
 
@@ -125,13 +148,19 @@ class OnionViewInput(BaseModel):
 class ViewFramesInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    frame_paths: List[str] = Field(
-        ..., min_length=1, max_length=64,
+    frame_paths: list[str] = Field(
+        ...,
+        min_length=1,
+        max_length=64,
         description="Same-size canvas PNGs to lay out as a filmstrip, in order",
     )
-    columns: Optional[int] = Field(default=None, ge=1, description="Frames per row; omit for a single row")
-    scale: Optional[int] = Field(
-        default=None, ge=1, le=MAX_SCALE,
+    columns: int | None = Field(
+        default=None, ge=1, description="Frames per row; omit for a single row"
+    )
+    scale: int | None = Field(
+        default=None,
+        ge=1,
+        le=MAX_SCALE,
         description="Display scale; omit to auto-fit the strip to ~1024px wide",
     )
 
@@ -139,14 +168,14 @@ class ViewFramesInput(BaseModel):
 class CheckLoopInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    frame_paths: List[str] = Field(
-        ..., min_length=2, max_length=MAX_FRAMES,
+    frame_paths: list[str] = Field(
+        ...,
+        min_length=2,
+        max_length=MAX_FRAMES,
         description="Same-size canvas PNGs forming one loop, in playback order",
     )
-    columns: Optional[int] = Field(default=None, ge=1, description="Filmstrip frames per row")
-    preview: bool = Field(
-        default=False, description="Return the frames as one filmstrip image"
-    )
+    columns: int | None = Field(default=None, ge=1, description="Filmstrip frames per row")
+    preview: bool = Field(default=False, description="Return the frames as one filmstrip image")
 
 
 # ---------------------------------------------------------------------------
@@ -191,17 +220,17 @@ class ApplyPaletteResult(PreviewCanvasResult):
 class OutlineSpriteResult(PreviewCanvasResult):
     mode: str
     pixels_outlined: int
-    color: Optional[str] = None
+    color: str | None = None
 
 
 class OnionViewResult(CanvasResult):
-    previous_paths: List[str]
+    previous_paths: list[str]
     ghosts: int
     scale: int
 
 
 class ViewFramesResult(ResultModel):
-    frame_paths: List[str]
+    frame_paths: list[str]
     frames: int
     scale: int
     columns: int
@@ -212,7 +241,7 @@ class FrameDelta(ResultModel):
     to_frame: str
     changed_pixels: int
     changed_percent: float
-    ground_shift: Optional[int] = None
+    ground_shift: int | None = None
     seam: bool
 
 
@@ -226,13 +255,13 @@ class LoopSeam(ResultModel):
 
 class LoopMetrics(ResultModel):
     seam: LoopSeam
-    transitions: List[FrameDelta]
-    duplicate_frames: List[str]
-    issues: List[str]
+    transitions: list[FrameDelta]
+    duplicate_frames: list[str]
+    issues: list[str]
 
 
 class CheckLoopResult(ResultModel):
     frames: int
     frame_size: str
     loop: LoopMetrics
-    preview: Optional[str] = None
+    preview: str | None = None

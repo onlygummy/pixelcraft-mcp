@@ -7,6 +7,28 @@ from typing import Any
 from PIL import ImageDraw
 
 from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.constants import MAX_DIM
+from pixelcraft_mcp.core.color import build_ramp as build_color_ramp
+from pixelcraft_mcp.core.color import color_hex, parse_color
+from pixelcraft_mcp.core.curves import bezier_points
+from pixelcraft_mcp.core.gradient import paint_gradient
+from pixelcraft_mcp.core.grid import ascii_view as render_ascii_grid
+from pixelcraft_mcp.core.grid import paint_grid as paint_ascii_grid
+from pixelcraft_mcp.core.lint import lint as lint_image
+from pixelcraft_mcp.core.metrics import style_report as measure_style
+from pixelcraft_mcp.core.shading import (
+    _color_masks,
+    _resolve_form_ramp,
+    _resolve_ramp,
+    shade_bevel,
+    shade_cylinder,
+    shade_form,
+    shade_sphere,
+)
+from pixelcraft_mcp.core.spaa import apply_spaa as apply_subpixel_aa
+from pixelcraft_mcp.files import load_canvas
+from pixelcraft_mcp.imageops import load_pixels
+from pixelcraft_mcp.preview import ToolResult, result, text_result
 from pixelcraft_mcp.schemas import (
     AsciiViewInput,
     BuildRampInput,
@@ -32,38 +54,18 @@ from pixelcraft_mcp.schemas import (
     StyleReportInput,
     StyleReportResult,
 )
-from pixelcraft_mcp.constants import MAX_DIM
-from pixelcraft_mcp.files import load_canvas
-from pixelcraft_mcp.preview import result, text_result
-from pixelcraft_mcp.core.color import build_ramp as build_color_ramp
-from pixelcraft_mcp.core.color import color_hex, parse_color
-from pixelcraft_mcp.core.curves import bezier_points
-from pixelcraft_mcp.core.gradient import paint_gradient
-from pixelcraft_mcp.core.grid import ascii_view as render_ascii_grid
-from pixelcraft_mcp.core.grid import paint_grid as paint_ascii_grid
-from pixelcraft_mcp.core.lint import lint as lint_image
-from pixelcraft_mcp.core.metrics import style_report as measure_style
-from pixelcraft_mcp.core.shading import (
-    _color_masks,
-    _resolve_form_ramp,
-    _resolve_ramp,
-    shade_bevel,
-    shade_cylinder,
-    shade_form,
-    shade_sphere,
-)
-from pixelcraft_mcp.core.spaa import apply_spaa as apply_subpixel_aa
 
 
 @tool(
     "build_ramp",
     BuildRampInput,
     title="Build Color Ramp",
+    result=BuildRampResult,
     read_only=True,
     destructive=False,
     tags={"craft", "reference"},
 )
-async def build_ramp(params: BuildRampInput) -> BuildRampResult:
+async def build_ramp(params: BuildRampInput) -> ToolResult:
     """Generate a professional dark->light shading ramp from one base color.
 
     Applies standard pixel-art color theory automatically: shadows get darker,
@@ -75,15 +77,24 @@ async def build_ramp(params: BuildRampInput) -> BuildRampResult:
     """
     base = parse_color(params.color)
     ramp, base_idx = build_color_ramp(base, params.steps, params.hue_shift_deg)
-    return text_result({
-        "ramp": [color_hex(c) for c in ramp],
-        "base_index": base_idx,
-        "base": color_hex(base),
-    })
+    return text_result(
+        {
+            "ramp": [color_hex(c) for c in ramp],
+            "base_index": base_idx,
+            "base": color_hex(base),
+        }
+    )
 
 
-@tool("draw_gradient", DrawGradientInput, title="Draw Gradient", batch=True, tags={"craft", "drawing"})
-async def draw_gradient(params: DrawGradientInput) -> DrawGradientResult:
+@tool(
+    "draw_gradient",
+    DrawGradientInput,
+    title="Draw Gradient",
+    batch=True,
+    tags={"craft", "drawing"},
+    result=DrawGradientResult,
+)
+async def draw_gradient(params: DrawGradientInput) -> ToolResult:
     """Fill a rectangular region with a quantized, optionally dithered gradient.
 
     The go-to tool for skies, glows, water, and smooth shading over large
@@ -136,11 +147,12 @@ async def draw_gradient(params: DrawGradientInput) -> DrawGradientResult:
     "shade_region",
     ShadeRegionInput,
     title="Auto-Shade Region",
+    result=ShadeRegionResult,
     idempotent=False,
     batch=True,
     tags={"craft", "drawing"},
 )
-async def shade_region(params: ShadeRegionInput) -> ShadeRegionResult:
+async def shade_region(params: ShadeRegionInput) -> ToolResult:
     """Turn flat color regions into shaded 3D-looking forms in one call.
 
     Draw flat colors first, then shade: 'form' for any organic silhouette
@@ -180,9 +192,7 @@ async def shade_region(params: ShadeRegionInput) -> ShadeRegionResult:
         light = params.light.value
         if params.mode == ShadeMode.BEVEL:
             ramp, base_idx = _resolve_ramp(color, explicit_ramp, params.levels)
-            total += shade_bevel(
-                img, mask, ramp, base_idx, light, params.levels, params.band_px
-            )
+            total += shade_bevel(img, mask, ramp, base_idx, light, params.levels, params.band_px)
             continue
         ramp, base_idx = _resolve_form_ramp(color, explicit_ramp)
         if params.mode == ShadeMode.FORM:
@@ -191,7 +201,11 @@ async def shade_region(params: ShadeRegionInput) -> ShadeRegionResult:
             total += shade_sphere(img, mask, ramp, light, base_idx)
         else:
             total += shade_cylinder(
-                img, mask, ramp, light, base_idx=base_idx,
+                img,
+                mask,
+                ramp,
+                light,
+                base_idx=base_idx,
                 upright=params.mode == ShadeMode.CYLINDER_UPRIGHT,
             )
     img.save(p)
@@ -205,8 +219,15 @@ async def shade_region(params: ShadeRegionInput) -> ShadeRegionResult:
     return result(payload, img, params, before)
 
 
-@tool("draw_polygon", DrawPolygonInput, title="Draw Polygon", batch=True, tags={"craft", "drawing"})
-async def draw_polygon(params: DrawPolygonInput) -> DrawPolygonResult:
+@tool(
+    "draw_polygon",
+    DrawPolygonInput,
+    title="Draw Polygon",
+    result=DrawPolygonResult,
+    batch=True,
+    tags={"craft", "drawing"},
+)
+async def draw_polygon(params: DrawPolygonInput) -> ToolResult:
     """Draw a filled or outlined polygon from a list of vertices.
 
     The cheapest way to block in an angular silhouette — mountains, a ship
@@ -235,8 +256,15 @@ async def draw_polygon(params: DrawPolygonInput) -> DrawPolygonResult:
     return result(payload, img, params, before)
 
 
-@tool("draw_curve", DrawCurveInput, title="Draw Bezier Curve", batch=True, tags={"craft", "drawing"})
-async def draw_curve(params: DrawCurveInput) -> DrawCurveResult:
+@tool(
+    "draw_curve",
+    DrawCurveInput,
+    title="Draw Bezier Curve",
+    batch=True,
+    tags={"craft", "drawing"},
+    result=DrawCurveResult,
+)
+async def draw_curve(params: DrawCurveInput) -> ToolResult:
     """Draw a smooth Bezier curve between two points.
 
     The tool for organic contours that lines and ellipses can't make: a
@@ -278,11 +306,12 @@ async def draw_curve(params: DrawCurveInput) -> DrawCurveResult:
     "apply_spaa",
     SpaaInput,
     title="Sub-Pixel Anti-Alias",
+    result=SpaaResult,
     idempotent=False,
     batch=True,
     tags={"craft"},
 )
-async def apply_spaa(params: SpaaInput) -> SpaaResult:
+async def apply_spaa(params: SpaaInput) -> ToolResult:
     """Soften diagonal staircase edges by placing intermediate pixels — the
     hand-finishing pass that separates polished pixel art from blocky art.
 
@@ -298,9 +327,7 @@ async def apply_spaa(params: SpaaInput) -> SpaaResult:
     """
     p, img, before = load_canvas(params.path)
     bg = parse_color(params.background) if params.background else None
-    edge_n, interior_n = apply_subpixel_aa(
-        img, params.strength, bg, params.edges, params.interior
-    )
+    edge_n, interior_n = apply_subpixel_aa(img, params.strength, bg, params.edges, params.interior)
     if edge_n == 0 and interior_n == 0:
         raise ValueError(
             "no staircase corners found to anti-alias. The art may have no "
@@ -317,8 +344,15 @@ async def apply_spaa(params: SpaaInput) -> SpaaResult:
     return result(payload, img, params, before)
 
 
-@tool("paint_grid", PaintGridInput, title="Paint ASCII Grid", batch=True, tags={"craft", "drawing"})
-async def paint_grid(params: PaintGridInput) -> PaintGridResult:
+@tool(
+    "paint_grid",
+    PaintGridInput,
+    title="Paint ASCII Grid",
+    result=PaintGridResult,
+    batch=True,
+    tags={"craft", "drawing"},
+)
+async def paint_grid(params: PaintGridInput) -> ToolResult:
     """Paint pixels from a text grid — the most reliable way to draw shapes.
 
     Write the art as strings, one character per pixel, with a legend mapping
@@ -334,9 +368,7 @@ async def paint_grid(params: PaintGridInput) -> PaintGridResult:
     legend: dict[str, tuple[int, int, int, int]] = {}
     for ch, color in params.legend.items():
         if len(ch) != 1:
-            raise ValueError(
-                f"Legend key '{ch}' must be exactly one character."
-            )
+            raise ValueError(f"Legend key '{ch}' must be exactly one character.")
         legend[ch] = parse_color(color)
     if max(len(r) for r in params.rows) > MAX_DIM:
         raise ValueError(f"Rows longer than {MAX_DIM} characters are not allowed.")
@@ -345,8 +377,8 @@ async def paint_grid(params: PaintGridInput) -> PaintGridResult:
         raise ValueError(
             f"nothing painted — all {skipped} grid cells fell outside the "
             f"{img.width}x{img.height} canvas (grid placed at ({params.x},{params.y}))."
-            if skipped else
-            "Error: nothing painted — the grid contains only '.'/' ' skip characters."
+            if skipped
+            else "Error: nothing painted — the grid contains only '.'/' ' skip characters."
         )
     img.save(p)
     payload: dict[str, Any] = {
@@ -388,8 +420,15 @@ async def ascii_view(params: AsciiViewInput) -> str:
     return render_ascii_grid(img, (params.x, params.y, w, h))
 
 
-@tool("mirror_canvas", MirrorInput, title="Mirror Half", batch=True, tags={"craft", "drawing"})
-async def mirror_canvas(params: MirrorInput) -> MirrorCanvasResult:
+@tool(
+    "mirror_canvas",
+    MirrorInput,
+    title="Mirror Half",
+    result=MirrorCanvasResult,
+    batch=True,
+    tags={"craft", "drawing"},
+)
+async def mirror_canvas(params: MirrorInput) -> ToolResult:
     """Copy one half of the canvas onto the other, mirrored — draw half a
     symmetric subject (faces, characters, vehicles), then mirror it.
 
@@ -404,7 +443,7 @@ async def mirror_canvas(params: MirrorInput) -> MirrorCanvasResult:
     horizontal = params.direction in (MirrorDirection.LEFT_TO_RIGHT, MirrorDirection.RIGHT_TO_LEFT)
     extent = img.width if horizontal else img.height
     axis2 = 2 * params.axis if params.axis is not None else extent - 1
-    px = img.load()
+    px = load_pixels(img)
     for y in range(img.height):
         for x in range(img.width):
             m = (axis2 - x, y) if horizontal else (x, axis2 - y)
@@ -426,8 +465,8 @@ async def mirror_canvas(params: MirrorInput) -> MirrorCanvasResult:
     return result(payload, img, params, before)
 
 
-@tool("lint", LintInput, title="Lint Pixel Art", batch=True, tags={"craft"})
-async def lint(params: LintInput) -> LintResult:
+@tool("lint", LintInput, title="Lint Pixel Art", result=LintResult, batch=True, tags={"craft"})
+async def lint(params: LintInput) -> ToolResult:
     """Check a finished piece for the problems that make pixel art look
     inconsistent, with coordinates — and fix the safe ones with fix=true.
 
@@ -454,11 +493,12 @@ async def lint(params: LintInput) -> LintResult:
     "style_report",
     StyleReportInput,
     title="Style Metrics Report",
+    result=StyleReportResult,
     read_only=True,
     destructive=False,
     tags={"craft", "inspection"},
 )
-async def style_report(params: StyleReportInput) -> StyleReportResult:
+async def style_report(params: StyleReportInput) -> ToolResult:
     """Measure how a finished canvas reads, without changing it — the style
     counterpart to lint (which finds things to fix).
 

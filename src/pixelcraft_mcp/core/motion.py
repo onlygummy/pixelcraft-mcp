@@ -8,14 +8,15 @@ and a full 128px scene.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from statistics import median
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any
 
 from PIL import Image as PILImage
 from PIL import ImageChops
 
 
-def lowest_opaque_row(img: PILImage.Image) -> Optional[int]:
+def lowest_opaque_row(img: PILImage.Image) -> int | None:
     """Bottom row of visible art (alpha > 8), or None when the frame is empty."""
     bbox = img.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox()
     return None if bbox is None else bbox[3]
@@ -41,7 +42,7 @@ def _transition(
     total: int,
     *,
     seam: bool,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     changed = changed_pixels(a, b)
     low_a, low_b = lowest_opaque_row(a), lowest_opaque_row(b)
     ground_shift = None if low_a is None or low_b is None else low_b - low_a
@@ -55,9 +56,7 @@ def _transition(
     }
 
 
-def _seam_verdict(
-    seam_delta: int, median_interior: float, max_interior: int
-) -> tuple[str, str]:
+def _seam_verdict(seam_delta: int, median_interior: float, max_interior: int) -> tuple[str, str]:
     """Return (verdict, note) from the seam delta and the interior transitions."""
     if seam_delta == 0 and max_interior == 0:
         return "static", "all frames are identical"
@@ -66,19 +65,21 @@ def _seam_verdict(
     if seam_delta <= max_interior:
         return (
             "clean",
-            f"the seam changes {seam_delta} px, within the interior range "
-            f"(median {median_interior:g}, max {max_interior} px)",
+            (
+                f"the seam changes {seam_delta} px, within the interior range "
+                f"(median {median_interior:g}, max {max_interior} px)"
+            ),
         )
     return (
         "jump",
-        f"the seam changes {seam_delta} px, above the largest interior change "
-        f"({max_interior} px); the loop visibly jumps",
+        (
+            f"the seam changes {seam_delta} px, above the largest interior change "
+            f"({max_interior} px); the loop visibly jumps"
+        ),
     )
 
 
-def loop_metrics(
-    frames: Sequence[PILImage.Image], labels: Sequence[str]
-) -> Dict[str, Any]:
+def loop_metrics(frames: Sequence[PILImage.Image], labels: Sequence[str]) -> dict[str, Any]:
     """Measure every transition of a frame loop, including the wrap-around seam.
 
     Returns {"seam", "transitions", "duplicate_frames", "issues"} ready to be
@@ -94,9 +95,7 @@ def loop_metrics(
         _transition(frames[i], frames[i + 1], labels[i], labels[i + 1], total, seam=False)
         for i in range(count - 1)
     ]
-    transitions.append(
-        _transition(frames[-1], frames[0], labels[-1], labels[0], total, seam=True)
-    )
+    transitions.append(_transition(frames[-1], frames[0], labels[-1], labels[0], total, seam=True))
 
     interior = [t["changed_pixels"] for t in transitions[:-1]]
     seam_delta = transitions[-1]["changed_pixels"]
@@ -105,11 +104,9 @@ def loop_metrics(
     verdict, note = _seam_verdict(seam_delta, median_interior, max_interior)
 
     duplicate_frames = [
-        f"{t['from_frame']} == {t['to_frame']}"
-        for t in transitions
-        if t["changed_pixels"] == 0
+        f"{t['from_frame']} == {t['to_frame']}" for t in transitions if t["changed_pixels"] == 0
     ]
-    issues: List[str] = []
+    issues: list[str] = []
     if verdict == "jump":
         issues.append(
             f"loop seam jumps: the last frame changes {seam_delta} px to return to "

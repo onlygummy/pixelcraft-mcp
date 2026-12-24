@@ -1,4 +1,5 @@
 """Rig layer: rotation, joints, and ground lock. Run: python -m unittest"""
+
 import unittest
 
 from PIL import Image, ImageDraw
@@ -10,8 +11,12 @@ RED, BLUE, DARK = (200, 40, 40, 255), (40, 60, 200, 255), (20, 20, 30, 255)
 
 
 def colors(img):
-    return {img.getpixel((x, y)) for x in range(img.width) for y in range(img.height)
-            if img.getpixel((x, y))[3]}
+    return {
+        img.getpixel((x, y))
+        for x in range(img.width)
+        for y in range(img.height)
+        if img.getpixel((x, y))[3]
+    }
 
 
 def limb_sheet():
@@ -25,13 +30,16 @@ def limb_sheet():
 
 
 def limb_rig(**shin):
-    return rig.normalize_rig({
-        "frame_width": 24, "frame_height": 24,
-        "parts": [
-            {"name": "leg", "x": 0, "y": 0, "width": 4, "height": 8, "at_x": 10, "at_y": 2},
-            {"name": "shin", "x": 8, "y": 0, "width": 4, "height": 6, "parent": "leg", **shin},
-        ],
-    })
+    return rig.normalize_rig(
+        {
+            "frame_width": 24,
+            "frame_height": 24,
+            "parts": [
+                {"name": "leg", "x": 0, "y": 0, "width": 4, "height": 8, "at_x": 10, "at_y": 2},
+                {"name": "shin", "x": 8, "y": 0, "width": 4, "height": 6, "parent": "leg", **shin},
+            ],
+        }
+    )
 
 
 class RotationTest(unittest.TestCase):
@@ -66,22 +74,34 @@ class JointTest(unittest.TestCase):
 
     def test_bad_parents_are_reported(self):
         with self.assertRaisesRegex(ValueError, "not a part"):
-            rig.normalize_rig({"parts": [{"name": "a", "x": 0, "y": 0, "width": 1,
-                                          "height": 1, "parent": "ghost"}]})
+            rig.normalize_rig(
+                {
+                    "parts": [
+                        {"name": "a", "x": 0, "y": 0, "width": 1, "height": 1, "parent": "ghost"}
+                    ]
+                }
+            )
         with self.assertRaisesRegex(ValueError, "Parent loop"):
-            rig.normalize_rig({"parts": [
-                {"name": "a", "x": 0, "y": 0, "width": 1, "height": 1, "parent": "b"},
-                {"name": "b", "x": 0, "y": 0, "width": 1, "height": 1, "parent": "a"}]})
+            rig.normalize_rig(
+                {
+                    "parts": [
+                        {"name": "a", "x": 0, "y": 0, "width": 1, "height": 1, "parent": "b"},
+                        {"name": "b", "x": 0, "y": 0, "width": 1, "height": 1, "parent": "a"},
+                    ]
+                }
+            )
         with self.assertRaisesRegex(ValueError, "outside"):
-            rig.normalize_rig({"parts": [{"name": "a", "x": 0, "y": 0, "width": 2,
-                                          "height": 2, "pivot_x": 5}]})
+            rig.normalize_rig(
+                {"parts": [{"name": "a", "x": 0, "y": 0, "width": 2, "height": 2, "pivot_x": 5}]}
+            )
 
 
 class MotionTest(unittest.TestCase):
     def test_ground_lock_keeps_the_floor(self):
         src = limb_sheet()
-        frames = rig.render_cycle(src, limb_rig(), {"leg": {"angle": [[0, 30], [0.5, -30]]}},
-                                  8, ground=True)
+        frames = rig.render_cycle(
+            src, limb_rig(), {"leg": {"angle": [[0, 30], [0.5, -30]]}}, 8, ground=True
+        )
         floors = {rig._lowest_opaque_row(f) for f in frames}
         self.assertEqual(len(floors), 1)
 

@@ -5,21 +5,31 @@ from __future__ import annotations
 from fastmcp.utilities.types import Image
 
 from pixelcraft_mcp.app import tool
-from pixelcraft_mcp.schemas import CanvasInfoResult, InfoInput, ViewCanvasResult, ViewInput
-from pixelcraft_mcp.files import load_canvas
-from pixelcraft_mcp.preview import auto_scale, gridded, image_result, png_bytes, preview_image, text_result
 from pixelcraft_mcp.core.color import color_hex
+from pixelcraft_mcp.files import load_canvas
+from pixelcraft_mcp.imageops import color_counts
+from pixelcraft_mcp.preview import (
+    ToolResult,
+    auto_scale,
+    gridded,
+    image_result,
+    png_bytes,
+    preview_image,
+    text_result,
+)
+from pixelcraft_mcp.schemas import CanvasInfoResult, InfoInput, ViewCanvasResult, ViewInput
 
 
 @tool(
     "view_canvas",
     ViewInput,
     title="View Canvas",
+    result=ViewCanvasResult,
     read_only=True,
     destructive=False,
     tags={"inspection"},
 )
-async def view_canvas(params: ViewInput) -> ViewCanvasResult:
+async def view_canvas(params: ViewInput) -> ToolResult:
     """Render a canvas as an image so you can see its current state.
 
     Small canvases are upscaled with nearest-neighbor (crisp pixels) to about
@@ -48,11 +58,12 @@ async def view_canvas(params: ViewInput) -> ViewCanvasResult:
     "canvas_info",
     InfoInput,
     title="Canvas Info",
+    result=CanvasInfoResult,
     read_only=True,
     destructive=False,
     tags={"inspection"},
 )
-async def canvas_info(params: InfoInput) -> CanvasInfoResult:
+async def canvas_info(params: InfoInput) -> ToolResult:
     """Report a canvas's dimensions and color palette without rendering it.
 
     Returns JSON: {"canvas", "width", "height", "unique_colors",
@@ -61,14 +72,14 @@ async def canvas_info(params: InfoInput) -> CanvasInfoResult:
     'transparent'). On failure returns "Error: ...".
     """
     p, img, _ = load_canvas(params.path)
-    colors = img.getcolors(maxcolors=img.width * img.height) or []
+    colors = color_counts(img)
     colors.sort(key=lambda item: item[0], reverse=True)
     top = [
         {
             "color": "transparent" if rgba[3] == 0 else color_hex(rgba),
             "count": count,
         }
-        for count, rgba in colors[:params.top_n]
+        for count, rgba in colors[: params.top_n]
     ]
     payload = {
         "canvas": str(p),

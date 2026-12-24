@@ -4,20 +4,21 @@ from __future__ import annotations
 
 from typing import Any
 
-from pixelcraft_mcp.app import tool, BATCH_OPS
-from pixelcraft_mcp.schemas import BatchInput, BatchResult
+from pixelcraft_mcp.app import BATCH_OPS, tool
 from pixelcraft_mcp.files import canvas_pixels, load_canvas
-from pixelcraft_mcp.preview import changed_mask, error_detail, result
+from pixelcraft_mcp.preview import ToolResult, changed_mask, error_detail, result
+from pixelcraft_mcp.schemas import BatchInput, BatchResult
 
 
 @tool(
     "batch",
     BatchInput,
     title="Batch Draw",
+    result=BatchResult,
     idempotent=False,
     tags={"craft", "drawing"},
 )
-async def batch(params: BatchInput) -> BatchResult:
+async def batch(params: BatchInput) -> ToolResult:
     """Run many drawing operations on one canvas in a single call.
 
     THE DEFAULT WAY TO DRAW. A finished piece is 20-30 operations; sending them
@@ -42,26 +43,25 @@ async def batch(params: BatchInput) -> BatchResult:
     "failed"?}; plus a rendered image when preview=true (preview_diff crops to
     what the whole batch changed). On failure returns "Error: ...".
     """
-    p, start, before = load_canvas(params.path)
+    p, _, before = load_canvas(params.path)
     registry = BATCH_OPS
 
     unknown = sorted({o.op for o in params.operations} - registry.keys())
     if unknown:
         raise ValueError(
-            f"unknown operation(s) {', '.join(unknown)}. "
-            f"Available: {', '.join(sorted(registry))}."
+            f"unknown operation(s) {', '.join(unknown)}. Available: {', '.join(sorted(registry))}."
         )
 
     ok = 0
     failures: list[str] = []
     for i, entry in enumerate(params.operations):
         model, fn = registry[entry.op]
-        args = {k: v for k, v in entry.params.items()
-                if k not in ("preview", "preview_diff")}
+        args = {k: v for k, v in entry.params.items() if k not in ("preview", "preview_diff")}
         args["path"] = str(p)
         try:
             parsed = model(**args)
-        except Exception as exc:
+        # Contract: a bad operation is reported in `failed`, never raised.
+        except Exception as exc:  # noqa: BLE001
             failures.append(f"[{i}] {entry.op}: invalid params — {exc}")
             if params.stop_on_error:
                 break
@@ -69,7 +69,8 @@ async def batch(params: BatchInput) -> BatchResult:
         try:
             await fn(parsed)
             ok += 1
-        except Exception as exc:
+        # Contract: a failing operation is reported in `failed`, never raised.
+        except Exception as exc:  # noqa: BLE001
             failures.append(f"[{i}] {entry.op}: {error_detail(exc)}")
             if params.stop_on_error:
                 break

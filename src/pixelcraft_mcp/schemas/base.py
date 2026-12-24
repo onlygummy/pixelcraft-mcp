@@ -7,13 +7,12 @@ or `PreviewCanvasResult` so FastMCP publishes them as output schemas.
 
 from __future__ import annotations
 
-from typing import Optional
-
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class CanvasOp(BaseModel):
     """Base input for operations that modify an existing canvas."""
+
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     path: str = Field(..., description="Canvas file path ending in .png. Prefer absolute paths.")
@@ -24,8 +23,8 @@ class CanvasOp(BaseModel):
     preview_diff: bool = Field(
         default=False,
         description="With preview=true, show only the region this call changed instead of the "
-                    "whole canvas — far cheaper for small edits on a big canvas. Falls back to "
-                    "the full canvas when the change is large.",
+        "whole canvas — far cheaper for small edits on a big canvas. Falls back to "
+        "the full canvas when the change is large.",
     )
 
 
@@ -34,7 +33,7 @@ class PixelPoint(BaseModel):
 
     x: int = Field(..., ge=0, description="X coordinate (0 = left edge)")
     y: int = Field(..., ge=0, description="Y coordinate (0 = top edge)")
-    color: Optional[str] = Field(
+    color: str | None = Field(
         default=None, description="Color for this point; omit to use the batch default color"
     )
 
@@ -57,7 +56,7 @@ class CanvasResult(ResultModel):
 
 
 class PreviewCanvasResult(CanvasResult):
-    preview: Optional[str] = Field(
+    preview: str | None = Field(
         default=None,
         description="Label of the changed region when preview_diff cropped the image.",
     )

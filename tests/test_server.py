@@ -3,6 +3,7 @@
 Runs through an in-memory FastMCP client, so it exercises the same tool schema
 and content blocks an MCP client sees. Run: python -m unittest discover -s tests
 """
+
 import asyncio
 import json
 import tempfile
@@ -15,13 +16,20 @@ from PIL import Image, ImageDraw
 
 from pixelcraft_mcp.data.guides import GUIDES
 from pixelcraft_mcp.data.palettes import PALETTES
+from pixelcraft_mcp.imageops import load_pixels
 from pixelcraft_mcp.server import mcp
 from pixelcraft_mcp.skills import SKILL_NAME
 
 EXPECTED_TOOL_COUNT = 41
 EXPECTED_OUTPUT_SCHEMA_TOOLS = 41
 CAPABILITY_TAGS = {
-    "craft", "drawing", "canvas", "animation", "inspection", "export", "reference",
+    "craft",
+    "drawing",
+    "canvas",
+    "animation",
+    "inspection",
+    "export",
+    "reference",
 }
 
 
@@ -36,15 +44,14 @@ def list_tools():
 def call(name, params, *, raise_on_error=True):
     async def run():
         async with Client(mcp) as client:
-            return await client.call_tool(
-                name, {"params": params}, raise_on_error=raise_on_error
-            )
+            return await client.call_tool(name, {"params": params}, raise_on_error=raise_on_error)
 
     return asyncio.run(run())
 
 
 def server_session():
     """Instructions and serverInfo as a client sees them."""
+
     async def run():
         async with Client(mcp) as client:
             return client.instructions, client.server_info
@@ -57,7 +64,12 @@ def tool_tags():
     names = [t.name for t in list_tools()]
 
     async def run():
-        return {name: (await mcp.get_tool(name)).tags for name in names}
+        tags = {}
+        for name in names:
+            tool = await mcp.get_tool(name)
+            assert tool is not None, name
+            tags[name] = tool.tags
+        return tags
 
     return asyncio.run(run())
 
@@ -90,22 +102,51 @@ class ToolSurfaceTest(unittest.TestCase):
             "batch": {"canvas", "ok", "pixels_changed", "failed"},
             "view_canvas": {"canvas", "width", "height", "scale", "grid"},
             "canvas_info": {
-                "canvas", "width", "height", "unique_colors",
-                "has_transparency", "top_colors",
+                "canvas",
+                "width",
+                "height",
+                "unique_colors",
+                "has_transparency",
+                "top_colors",
             },
             "export_png": {"source", "exported", "scale", "width", "height"},
             "define_rig": {
-                "rig", "source", "frame_size", "parts", "uncovered_pixels", "warning",
+                "rig",
+                "source",
+                "frame_size",
+                "parts",
+                "uncovered_pixels",
+                "warning",
             },
             "render_motion": {
-                "rig", "source", "motion", "frames", "frame_size", "ground_lock",
-                "out_dir", "frame_paths", "loop", "next", "unused_motion_parts", "preview",
+                "rig",
+                "source",
+                "motion",
+                "frames",
+                "frame_size",
+                "ground_lock",
+                "out_dir",
+                "frame_paths",
+                "loop",
+                "next",
+                "unused_motion_parts",
+                "preview",
             },
             "check_loop": {"frames", "frame_size", "loop", "preview"},
             "style_report": {
-                "canvas", "colors", "budget", "over_budget", "near_duplicate_pairs",
-                "pure_colors", "ramp", "value", "hue", "silhouette", "outline",
-                "dither_percent", "tips",
+                "canvas",
+                "colors",
+                "budget",
+                "over_budget",
+                "near_duplicate_pairs",
+                "pure_colors",
+                "ramp",
+                "value",
+                "hue",
+                "silhouette",
+                "outline",
+                "dither_percent",
+                "tips",
             },
             "palettes": {"palettes", "tip", "name", "colors", "notes"},
         }
@@ -156,10 +197,19 @@ class PreviewTest(unittest.TestCase):
 
     def test_preview_diff_returns_cropped_image(self):
         call("create_canvas", {"path": str(self.canvas), "width": 32, "height": 32})
-        res = call("draw_rect", {
-            "path": str(self.canvas), "x": 1, "y": 1, "width": 4, "height": 4,
-            "color": "crimson", "preview": True, "preview_diff": True,
-        })
+        res = call(
+            "draw_rect",
+            {
+                "path": str(self.canvas),
+                "x": 1,
+                "y": 1,
+                "width": 4,
+                "height": 4,
+                "color": "crimson",
+                "preview": True,
+                "preview_diff": True,
+            },
+        )
         kinds = [type(item).__name__ for item in res.content]
         self.assertEqual(kinds, ["TextContent", "ImageContent"])
         payload = json.loads(res.content[0].text)
@@ -169,8 +219,9 @@ class PreviewTest(unittest.TestCase):
     def test_view_canvas_returns_structured_summary(self):
         call("create_canvas", {"path": str(self.canvas), "width": 8, "height": 8})
         res = call("view_canvas", {"path": str(self.canvas), "grid": True})
-        self.assertEqual([type(item).__name__ for item in res.content],
-                         ["TextContent", "ImageContent"])
+        self.assertEqual(
+            [type(item).__name__ for item in res.content], ["TextContent", "ImageContent"]
+        )
         self.assertEqual(res.structured_content["width"], 8)
         self.assertTrue(res.structured_content["grid"])
 
@@ -196,14 +247,19 @@ class BatchAndExportTest(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_batch_runs_operations_in_order(self):
-        res = call("batch", {
-            "path": str(self.canvas),
-            "operations": [
-                {"op": "draw_rect", "params": {
-                    "x": 0, "y": 0, "width": 4, "height": 4, "color": "#ff0000"}},
-                {"op": "replace_color", "params": {"find": "#ff0000", "replace": "#00ff00"}},
-            ],
-        })
+        res = call(
+            "batch",
+            {
+                "path": str(self.canvas),
+                "operations": [
+                    {
+                        "op": "draw_rect",
+                        "params": {"x": 0, "y": 0, "width": 4, "height": 4, "color": "#ff0000"},
+                    },
+                    {"op": "replace_color", "params": {"find": "#ff0000", "replace": "#00ff00"}},
+                ],
+            },
+        )
         payload = json.loads(res.content[0].text)
         self.assertEqual(payload["ok"], 2)
         self.assertEqual(payload["pixels_changed"], 16)
@@ -215,14 +271,19 @@ class BatchAndExportTest(unittest.TestCase):
         self.assertEqual(counts.get("#00ff00"), 16)
 
     def test_batch_reports_a_failing_operation(self):
-        res = call("batch", {
-            "path": str(self.canvas),
-            "operations": [
-                {"op": "draw_rect", "params": {
-                    "x": 0, "y": 0, "width": 2, "height": 2, "color": "#ff0000"}},
-                {"op": "replace_color", "params": {"find": "#123456", "replace": "#00ff00"}},
-            ],
-        })
+        res = call(
+            "batch",
+            {
+                "path": str(self.canvas),
+                "operations": [
+                    {
+                        "op": "draw_rect",
+                        "params": {"x": 0, "y": 0, "width": 2, "height": 2, "color": "#ff0000"},
+                    },
+                    {"op": "replace_color", "params": {"find": "#123456", "replace": "#00ff00"}},
+                ],
+            },
+        )
         payload = json.loads(res.content[0].text)
         self.assertEqual(payload["ok"], 1)
         self.assertEqual(len(payload["failed"]), 1)
@@ -242,16 +303,25 @@ class BatchAndExportTest(unittest.TestCase):
 
     def test_export_png_upscales_nearest(self):
         out = self.dir / "sprite@4x.png"
-        call("draw_pixels", {"path": str(self.canvas), "pixels": [
-            {"x": 0, "y": 0, "color": "#ff0000"}, {"x": 1, "y": 0, "color": "#0000ff"}]})
+        call(
+            "draw_pixels",
+            {
+                "path": str(self.canvas),
+                "pixels": [
+                    {"x": 0, "y": 0, "color": "#ff0000"},
+                    {"x": 1, "y": 0, "color": "#0000ff"},
+                ],
+            },
+        )
         res = call("export_png", {"path": str(self.canvas), "out_path": str(out), "scale": 4})
         payload = json.loads(res.content[0].text)
         self.assertEqual((payload["width"], payload["height"]), (32, 32))
         self.assertEqual(res.structured_content, payload)
         with Image.open(out) as img:
+            px = load_pixels(img.convert("RGBA"))
             self.assertEqual(img.size, (32, 32))
-            self.assertEqual(img.getpixel((0, 0))[:3], (255, 0, 0))
-            self.assertEqual(img.getpixel((7, 0))[:3], (0, 0, 255))
+            self.assertEqual(px[0, 0][:3], (255, 0, 0))
+            self.assertEqual(px[7, 0][:3], (0, 0, 255))
 
 
 class CraftToolsTest(unittest.TestCase):
@@ -268,10 +338,16 @@ class CraftToolsTest(unittest.TestCase):
         ramp = call("build_ramp", {"color": "#c22e2e"})
         self.assertEqual(len(ramp.structured_content["ramp"]), 5)
 
-        painted = call("paint_grid", {
-            "path": str(self.canvas), "x": 0, "y": 0,
-            "rows": ["XX", "X."], "legend": {"X": "#c22e2e"},
-        })
+        painted = call(
+            "paint_grid",
+            {
+                "path": str(self.canvas),
+                "x": 0,
+                "y": 0,
+                "rows": ["XX", "X."],
+                "legend": {"X": "#c22e2e"},
+            },
+        )
         self.assertEqual(painted.structured_content["pixels_drawn"], 3)
 
         view = call("ascii_view", {"path": str(self.canvas), "width": 2, "height": 2})
@@ -331,29 +407,43 @@ class RenderMotionTest(unittest.TestCase):
         self.canvas = self.dir / "sprite.png"
         self.rig = self.dir / "sprite_rig.json"
         call("create_canvas", {"path": str(self.canvas), "width": 16, "height": 16})
-        call("draw_rect", {
-            "path": str(self.canvas), "x": 5, "y": 5, "width": 6, "height": 6,
-            "color": "crimson", "filled": True,
-        })
+        call(
+            "draw_rect",
+            {
+                "path": str(self.canvas),
+                "x": 5,
+                "y": 5,
+                "width": 6,
+                "height": 6,
+                "color": "crimson",
+                "filled": True,
+            },
+        )
 
     def tearDown(self):
         self._tmp.cleanup()
 
     def test_render_motion_reports_clean_loop(self):
-        defined = call("define_rig", {
-            "rig_path": str(self.rig),
-            "source": str(self.canvas),
-            "parts": [{"name": "body", "x": 5, "y": 5, "width": 6, "height": 6}],
-            "preview": False,
-        })
+        defined = call(
+            "define_rig",
+            {
+                "rig_path": str(self.rig),
+                "source": str(self.canvas),
+                "parts": [{"name": "body", "x": 5, "y": 5, "width": 6, "height": 6}],
+                "preview": False,
+            },
+        )
         self.assertFalse(defined.is_error)
         out_dir = self.dir / "frames"
-        res = call("render_motion", {
-            "rig_path": str(self.rig),
-            "motion": "bob",
-            "out_dir": str(out_dir),
-            "preview": False,
-        })
+        res = call(
+            "render_motion",
+            {
+                "rig_path": str(self.rig),
+                "motion": "bob",
+                "out_dir": str(out_dir),
+                "preview": False,
+            },
+        )
         payload = json.loads(res.content[0].text)
         self.assertFalse(res.is_error)
         self.assertEqual(payload["motion"], "bob")

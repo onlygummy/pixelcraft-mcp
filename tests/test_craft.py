@@ -1,11 +1,13 @@
 """Craft layer: form shading and lint. Run: python -m unittest"""
+
 import unittest
 
 from PIL import Image, ImageDraw
 
-from pixelcraft_mcp.core.color import darken_for_outline, outline_color
+from pixelcraft_mcp.core.color import RGBA, darken_for_outline, outline_color
 from pixelcraft_mcp.core.lint import lint
 from pixelcraft_mcp.core.shading import _resolve_form_ramp, shade_form, shade_sphere
+from pixelcraft_mcp.imageops import load_pixels
 
 BASE = (194, 46, 46, 255)
 
@@ -18,7 +20,8 @@ def disc(size=32):
 
 def shade(mode, light="top_left"):
     img = disc()
-    mask = {(x, y) for x in range(img.width) for y in range(img.height) if img.getpixel((x, y))[3]}
+    px = load_pixels(img)
+    mask = {(x, y) for x in range(img.width) for y in range(img.height) if px[x, y][3]}
     ramp, base_idx = _resolve_form_ramp(BASE, None)
     fn = {"sphere": shade_sphere, "form": shade_form}[mode]
     fn(img, mask, ramp, light, base_idx)
@@ -33,11 +36,11 @@ class ShadingTest(unittest.TestCase):
     def test_base_color_dominates(self):
         for mode in ("sphere", "form"):
             img, mask = shade(mode)
-            counts = {}
+            counts: dict[RGBA, int] = {}
             for p in mask:
-                c = img.getpixel(p)
+                c = load_pixels(img)[p]
                 counts[c] = counts.get(c, 0) + 1
-            top = max(counts, key=counts.get)
+            top = max(counts, key=lambda color: counts[color])
             self.assertEqual(top[:3], BASE[:3], mode)
             self.assertLess(counts[top] / len(mask), 0.65, mode)
 
@@ -50,7 +53,7 @@ class ShadingTest(unittest.TestCase):
 
     def test_no_orphan_pixels(self):
         img, mask = shade("form")
-        for (x, y) in mask:
+        for x, y in mask:
             c = img.getpixel((x, y))
             nbs = [q for q in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)) if q in mask]
             if len(nbs) >= 2:
@@ -71,7 +74,7 @@ class LintTest(unittest.TestCase):
 
     def test_low_contrast_speck_is_cleaned_glint_is_kept(self):
         img = self.flat()
-        img.putpixel((4, 4), (80, 108, 180, 255))    # noise: visible, but only just
+        img.putpixel((4, 4), (80, 108, 180, 255))  # noise: visible, but only just
         img.putpixel((11, 11), (255, 255, 255, 255))  # deliberate glint
         rep = lint(img, fix=True)
         self.assertEqual(rep["strays"], 1)

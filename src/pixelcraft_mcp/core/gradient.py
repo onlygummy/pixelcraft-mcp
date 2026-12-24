@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import math
-from typing import List, Optional, Tuple
-from PIL import Image as PILImage
-from pixelcraft_mcp.core.color import RGBA
 
+from PIL import Image as PILImage
+
+from pixelcraft_mcp.core.color import RGBA
+from pixelcraft_mcp.imageops import load_pixels
 
 _BAYER2 = [[0, 2], [3, 1]]
 _BAYER4 = [
@@ -17,7 +18,8 @@ _BAYER4 = [
 ]
 _CHECKER = [[0.25, 0.75], [0.75, 0.25]]
 
-def _dither_threshold(pattern: str, x: int, y: int) -> Optional[float]:
+
+def _dither_threshold(pattern: str, x: int, y: int) -> float | None:
     """Threshold in (0,1) for canvas position (x,y), or None for no dithering."""
     if pattern == "none":
         return None
@@ -29,22 +31,23 @@ def _dither_threshold(pattern: str, x: int, y: int) -> Optional[float]:
         return (_BAYER4[y % 4][x % 4] + 0.5) / 16.0
     raise ValueError(f"Unknown dither pattern '{pattern}'.")
 
+
 def paint_gradient(
     img: PILImage.Image,
-    rect: Tuple[int, int, int, int],
-    colors: List[RGBA],
+    rect: tuple[int, int, int, int],
+    colors: list[RGBA],
     kind: str,
     angle_deg: float,
-    center: Optional[Tuple[float, float]],
-    radius: Optional[float],
+    center: tuple[float, float] | None,
+    radius: float | None,
     dither: str,
     paint_over: str,
-    target: Optional[RGBA] = None,
+    target: RGBA | None = None,
 ) -> int:
     """Paint a quantized, optionally dithered gradient into rect. Returns pixel count."""
     x0, y0, w, h = rect
     n = len(colors)
-    px = img.load()
+    px = load_pixels(img)
 
     if kind == "linear":
         dx = math.cos(math.radians(angle_deg))
@@ -53,14 +56,22 @@ def paint_gradient(
         projs = [cx * dx + cy * dy for cx, cy in corners]
         lo, hi = min(projs), max(projs)
         span = (hi - lo) or 1.0
+
+        def t_at(x: int, y: int) -> float:
+            return (x * dx + y * dy - lo) / span
     else:  # radial
         ccx, ccy = center if center else (x0 + (w - 1) / 2.0, y0 + (h - 1) / 2.0)
-        if radius is None:
-            radius = max(
-                math.hypot(cx - ccx, cy - ccy)
-                for cx in (x0, x0 + w - 1)
-                for cy in (y0, y0 + h - 1)
-            ) or 1.0
+        rad: float = (
+            radius
+            if radius is not None
+            else max(
+                math.hypot(cx - ccx, cy - ccy) for cx in (x0, x0 + w - 1) for cy in (y0, y0 + h - 1)
+            )
+            or 1.0
+        )
+
+        def t_at(x: int, y: int) -> float:
+            return min(1.0, math.hypot(x - ccx, y - ccy) / rad)
 
     painted = 0
     for y in range(y0, min(y0 + h, img.height)):
@@ -74,10 +85,7 @@ def paint_gradient(
                 continue
             if target is not None and (cur[3] == 0 or cur[:3] != target[:3]):
                 continue
-            if kind == "linear":
-                t = (x * dx + y * dy - lo) / span
-            else:
-                t = min(1.0, math.hypot(x - ccx, y - ccy) / radius)
+            t = t_at(x, y)
             v = t * (n - 1)
             i = min(int(v), n - 1)
             frac = v - i
