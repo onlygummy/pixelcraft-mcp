@@ -39,13 +39,31 @@ and 3.14 (`.github/workflows/ci.yml`).
 
 ## Build and publish
 
-`uv build` writes the sdist and wheel to `dist/`. `uv publish` uploads them to
-PyPI using a token or trusted publishing.
+Publishing runs when you push a version tag. `.github/workflows/publish.yml`
+builds the sdist and wheel with `uv build`, uploads them to PyPI with
+`uv publish` through PyPI Trusted Publishing (no token), then creates the
+GitHub release for the tag.
+
+The tag must match the version in `pyproject.toml`: `v` followed by
+`uv version --short`. If they differ, the workflow fails before it builds.
+
+### Before your first publish
+
+Add a pending trusted publisher on PyPI: owner `onlygummy`, repository
+`pixelcraft-mcp`, workflow `publish.yml`, environment `pypi`.
+
+### Publish a version
+
+Replace `VERSION` with the version in `pyproject.toml` (for example, `0.0.1`
+gives the tag `v0.0.1`):
 
 ```bash
-uv build
-uv publish
+git tag "vVERSION"
+git push origin "vVERSION"
 ```
+
+For a local check, `uv build` writes the sdist and wheel to `dist/`. Running
+`uv publish` by hand needs a PyPI token.
 
 ## Source layout
 
