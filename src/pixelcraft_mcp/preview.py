@@ -10,7 +10,7 @@ from __future__ import annotations
 import io
 import json
 import math
-from typing import Any, List, Optional
+from typing import Any
 
 from fastmcp.tools import ToolResult
 from fastmcp.utilities.types import Image
@@ -69,7 +69,7 @@ def auto_scale(img: PILImage.Image) -> int:
     return max(1, VIEW_TARGET // max(img.width, img.height))
 
 
-def preview_image(img: PILImage.Image, scale: Optional[int] = None) -> Image:
+def preview_image(img: PILImage.Image, scale: int | None = None) -> Image:
     return Image(data=png_bytes(upscaled(img, scale or auto_scale(img))), format="png")
 
 
@@ -95,13 +95,19 @@ def gridded(img: PILImage.Image, scale: int) -> PILImage.Image:
         for cx in range(img.width + 1):
             x = margin + cx * scale
             major = cx % 8 == 0
-            draw.line([(x, margin), (x, out.height - 1)],
-                      fill=(255, 255, 255, 90 if major else 36), width=1)
+            draw.line(
+                [(x, margin), (x, out.height - 1)],
+                fill=(255, 255, 255, 90 if major else 36),
+                width=1,
+            )
         for cy in range(img.height + 1):
             y = margin + cy * scale
             major = cy % 8 == 0
-            draw.line([(margin, y), (out.width - 1, y)],
-                      fill=(255, 255, 255, 90 if major else 36), width=1)
+            draw.line(
+                [(margin, y), (out.width - 1, y)],
+                fill=(255, 255, 255, 90 if major else 36),
+                width=1,
+            )
     for cx in range(0, img.width, 8):
         draw.text((margin + cx * scale + 2, 4), str(cx), fill=(220, 220, 230, 255), font=font)
     for cy in range(0, img.height, 8):
@@ -124,7 +130,9 @@ def changed_mask(before: PILImage.Image, after: PILImage.Image) -> PILImage.Imag
     return mask
 
 
-def diff_view(img: PILImage.Image, before: Optional[PILImage.Image]) -> Optional[tuple[PILImage.Image, str]]:
+def diff_view(
+    img: PILImage.Image, before: PILImage.Image | None
+) -> tuple[PILImage.Image, str] | None:
     """Crop to the region this operation changed, for a cheap preview.
 
     Returns (cropped_image, label), or None to fall back to a full preview
@@ -148,7 +156,7 @@ def result(
     payload: dict,
     img: PILImage.Image,
     params: Any,
-    before: Optional[PILImage.Image] = None,
+    before: PILImage.Image | None = None,
 ) -> ToolResult:
     """Tool result envelope: JSON text, structured payload, optional preview image.
 
@@ -162,7 +170,9 @@ def result(
             cropped, label = diff
             payload = {**payload, "preview": label}
             scale = max(1, min(16, DIFF_VIEW_TARGET // max(cropped.width, cropped.height)))
-            return image_result(payload, json.dumps(payload, indent=2), preview_image(cropped, scale))
+            return image_result(
+                payload, json.dumps(payload, indent=2), preview_image(cropped, scale)
+            )
     text = json.dumps(payload, indent=2)
     if params.preview:
         return image_result(payload, text, preview_image(img))
@@ -170,9 +180,9 @@ def result(
 
 
 def filmstrip(
-    frames: List[PILImage.Image],
-    columns: Optional[int] = None,
-    scale: Optional[int] = None,
+    frames: list[PILImage.Image],
+    columns: int | None = None,
+    scale: int | None = None,
 ) -> tuple[PILImage.Image, int, int]:
     """Lay same-size frames out on a neutral sheet. Returns (sheet, scale, columns)."""
     fw, fh = frames[0].size

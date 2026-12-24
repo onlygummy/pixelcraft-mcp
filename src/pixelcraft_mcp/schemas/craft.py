@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import Dict, List, Optional
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -21,27 +20,31 @@ class BuildRampInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     color: str = Field(..., description="Base (midtone) color of the material, hex or CSS name")
-    steps: int = Field(default=5, ge=3, le=9, description="Ramp length; 5 typical, 7 for hero materials")
+    steps: int = Field(
+        default=5, ge=3, le=9, description="Ramp length; 5 typical, 7 for hero materials"
+    )
     hue_shift_deg: float = Field(
-        default=18.0, ge=0.0, le=45.0,
+        default=18.0,
+        ge=0.0,
+        le=45.0,
         description="Hue rotation per step: shadows toward blue, highlights toward warm. "
-                    "18 = natural, 25-30 = dramatic/sunny, 0 = flat tints",
+        "18 = natural, 25-30 = dramatic/sunny, 0 = flat tints",
     )
 
 
-class GradientKind(str, Enum):
+class GradientKind(StrEnum):
     LINEAR = "linear"
     RADIAL = "radial"
 
 
-class DitherPattern(str, Enum):
+class DitherPattern(StrEnum):
     NONE = "none"
     CHECKER = "checker"
     BAYER2 = "bayer2"
     BAYER4 = "bayer4"
 
 
-class PaintOver(str, Enum):
+class PaintOver(StrEnum):
     ALL = "all"
     OPAQUE = "opaque"
     TRANSPARENT = "transparent"
@@ -52,39 +55,48 @@ class DrawGradientInput(CanvasOp):
     y: int = Field(..., description="Region top edge Y")
     width: int = Field(..., ge=1, description="Region width in pixels")
     height: int = Field(..., ge=1, description="Region height in pixels")
-    colors: List[str] = Field(
-        ..., min_length=2, max_length=16,
+    colors: list[str] = Field(
+        ...,
+        min_length=2,
+        max_length=16,
         description="Gradient colors in order (start -> end); use a ramp from build_ramp",
     )
     kind: GradientKind = Field(default=GradientKind.LINEAR, description="'linear' or 'radial'")
     angle_deg: float = Field(
-        default=90.0, ge=-360.0, le=360.0,
+        default=90.0,
+        ge=-360.0,
+        le=360.0,
         description="Linear only: gradient direction; 0 = left-to-right, 90 = top-to-bottom",
     )
-    center_x: Optional[int] = Field(default=None, description="Radial only: center X (default region center)")
-    center_y: Optional[int] = Field(default=None, description="Radial only: center Y (default region center)")
-    radius: Optional[float] = Field(
-        default=None, gt=0,
+    center_x: int | None = Field(
+        default=None, description="Radial only: center X (default region center)"
+    )
+    center_y: int | None = Field(
+        default=None, description="Radial only: center Y (default region center)"
+    )
+    radius: float | None = Field(
+        default=None,
+        gt=0,
         description="Radial only: distance at which the last color is reached (default: to region corner)",
     )
     dither: DitherPattern = Field(
         default=DitherPattern.NONE,
         description="Blend bands with ordered dithering: 'bayer4' smoothest (skies), "
-                    "'checker' coarse retro, 'none' for hard bands",
+        "'checker' coarse retro, 'none' for hard bands",
     )
     paint_over: PaintOver = Field(
         default=PaintOver.ALL,
         description="'all' paints everything; 'opaque' only over existing art (shade a sprite); "
-                    "'transparent' only empty pixels (fill a background behind art)",
+        "'transparent' only empty pixels (fill a background behind art)",
     )
-    target: Optional[str] = Field(
+    target: str | None = Field(
         default=None,
         description="Only paint pixels currently of this exact color — gradient-shade one "
-                    "flat region (e.g. the water inside a bottle) without touching neighbors",
+        "flat region (e.g. the water inside a bottle) without touching neighbors",
     )
 
 
-class ShadeMode(str, Enum):
+class ShadeMode(StrEnum):
     FORM = "form"
     BEVEL = "bevel"
     SPHERE = "sphere"
@@ -92,7 +104,7 @@ class ShadeMode(str, Enum):
     CYLINDER_SIDE = "cylinder_side"
 
 
-class LightDirection(str, Enum):
+class LightDirection(StrEnum):
     TOP_LEFT = "top_left"
     TOP = "top"
     TOP_RIGHT = "top_right"
@@ -107,50 +119,60 @@ class ShadeRegionInput(CanvasOp):
     mode: ShadeMode = Field(
         ...,
         description="'form' any organic silhouette (bodies, foliage clumps, clouds, cloth) — "
-                    "rounds every lobe on its own; 'sphere' round things (fruit, heads, orbs); "
-                    "'cylinder_upright' bottles/trunks/limbs; 'cylinder_side' barrels/logs lying "
-                    "down; 'bevel' flat-faced things (armor plates, crates, UI, stone blocks)",
+        "rounds every lobe on its own; 'sphere' round things (fruit, heads, orbs); "
+        "'cylinder_upright' bottles/trunks/limbs; 'cylinder_side' barrels/logs lying "
+        "down; 'bevel' flat-faced things (armor plates, crates, UI, stone blocks)",
     )
     light: LightDirection = Field(
         default=LightDirection.TOP_LEFT,
         description="Where the light comes FROM. Use the same value for every region of one artwork!",
     )
-    target: Optional[str] = Field(
+    target: str | None = Field(
         default=None,
         description="Only shade pixels of this exact color; omit to shade every flat color "
-                    "region on the canvas independently",
+        "region on the canvas independently",
     )
-    ramp: Optional[List[str]] = Field(
-        default=None, min_length=3, max_length=9,
+    ramp: list[str] | None = Field(
+        default=None,
+        min_length=3,
+        max_length=9,
         description="Explicit dark->light ramp to shade with; omit to auto-build one from "
-                    "each region's color (recommended)",
+        "each region's color (recommended)",
     )
     levels: int = Field(
-        default=2, ge=1, le=3,
+        default=2,
+        ge=1,
+        le=3,
         description="Bevel only: shadow/highlight bands per side (2 = base±2 -> 5-color ramp)",
     )
-    band_px: int = Field(default=1, ge=1, le=8, description="Bevel only: thickness of each band in pixels")
+    band_px: int = Field(
+        default=1, ge=1, le=8, description="Bevel only: thickness of each band in pixels"
+    )
 
 
 class PaintGridInput(CanvasOp):
     x: int = Field(default=0, description="Canvas X where the grid's left column lands")
     y: int = Field(default=0, description="Canvas Y where the grid's top row lands")
-    rows: List[str] = Field(
-        ..., min_length=1, max_length=MAX_DIM,
+    rows: list[str] = Field(
+        ...,
+        min_length=1,
+        max_length=MAX_DIM,
         description="The art as text, one string per pixel row; row length = width in pixels",
     )
     legend: dict[str, str] = Field(
         ...,
         description="Map from single characters used in rows to colors (hex/CSS/'transparent'). "
-                    "'.' and ' ' skip (leave the canvas untouched) unless remapped here.",
+        "'.' and ' ' skip (leave the canvas untouched) unless remapped here.",
     )
 
 
 class DrawPolygonInput(CanvasOp):
-    points: List[Point2D] = Field(
-        ..., min_length=3, max_length=256,
+    points: list[Point2D] = Field(
+        ...,
+        min_length=3,
+        max_length=256,
         description="Vertices in order; the shape is closed automatically. May sit partly "
-                    "off-canvas (clips).",
+        "off-canvas (clips).",
     )
     color: str = Field(default="#000000", description="Color; 'transparent' erases")
     filled: bool = Field(default=True, description="Fill the polygon; false draws a 1px outline")
@@ -163,24 +185,26 @@ class DrawCurveInput(CanvasOp):
     y1: int = Field(..., description="End point Y")
     cx: int = Field(..., description="First control point X — the curve bends toward it")
     cy: int = Field(..., description="First control point Y")
-    cx2: Optional[int] = Field(
+    cx2: int | None = Field(
         default=None, description="Second control point X; give both cx2/cy2 for an S-curve (cubic)"
     )
-    cy2: Optional[int] = Field(default=None, description="Second control point Y")
+    cy2: int | None = Field(default=None, description="Second control point Y")
     color: str = Field(default="#000000", description="Color; 'transparent' erases")
     thickness: int = Field(default=1, ge=1, le=32, description="Stroke thickness in pixels")
 
 
 class SpaaInput(CanvasOp):
     strength: float = Field(
-        default=0.5, ge=0.05, le=1.0,
+        default=0.5,
+        ge=0.05,
+        le=1.0,
         description="How strongly the intermediate pixel reads: 0.5 is the classic half-tone",
     )
-    background: Optional[str] = Field(
+    background: str | None = Field(
         default=None,
         description="Treat this color as the background to blend against. Omit for sprites on "
-                    "transparency — edge pixels then use partial ALPHA, which composites "
-                    "correctly over any backdrop instead of baking one in.",
+        "transparency — edge pixels then use partial ALPHA, which composites "
+        "correctly over any backdrop instead of baking one in.",
     )
     edges: bool = Field(
         default=True, description="Soften the outer staircase corners of the silhouette"
@@ -188,7 +212,7 @@ class SpaaInput(CanvasOp):
     interior: bool = Field(
         default=False,
         description="Also smooth staircase boundaries between two flat color regions inside "
-                    "the art. Skip on sprites under ~32px — it muddies small details.",
+        "the art. Skip on sprites under ~32px — it muddies small details.",
     )
 
 
@@ -198,11 +222,13 @@ class AsciiViewInput(BaseModel):
     path: str = Field(..., description="Canvas file path ending in .png")
     x: int = Field(default=0, ge=0, description="Region left edge X")
     y: int = Field(default=0, ge=0, description="Region top edge Y")
-    width: Optional[int] = Field(default=None, ge=1, description="Region width; omit for full canvas")
-    height: Optional[int] = Field(default=None, ge=1, description="Region height; omit for full canvas")
+    width: int | None = Field(default=None, ge=1, description="Region width; omit for full canvas")
+    height: int | None = Field(
+        default=None, ge=1, description="Region height; omit for full canvas"
+    )
 
 
-class MirrorDirection(str, Enum):
+class MirrorDirection(StrEnum):
     LEFT_TO_RIGHT = "left_to_right"
     RIGHT_TO_LEFT = "right_to_left"
     TOP_TO_BOTTOM = "top_to_bottom"
@@ -213,25 +239,28 @@ class MirrorInput(CanvasOp):
     direction: MirrorDirection = Field(
         ...,
         description="Which half is the source: 'left_to_right' copies the left half, "
-                    "mirrored, onto the right half",
+        "mirrored, onto the right half",
     )
-    axis: Optional[int] = Field(
-        default=None, ge=0,
+    axis: int | None = Field(
+        default=None,
+        ge=0,
         description="Column (or row) the mirror reflects across; that line stays fixed. "
-                    "Omit for the canvas center.",
+        "Omit for the canvas center.",
     )
 
 
 class LintInput(CanvasOp):
     max_colors: int = Field(
-        default=16, ge=2, le=256,
+        default=16,
+        ge=2,
+        le=256,
         description="Color budget: 16 for sprites, 32 for full scenes",
     )
     fix: bool = Field(
         default=False,
         description="Merge near-duplicate colors and clean stray pixels in place. Safe: "
-                    "high-contrast single pixels (eyes, glints) and dither patterns are "
-                    "never touched.",
+        "high-contrast single pixels (eyes, glints) and dither patterns are "
+        "never touched.",
     )
 
 
@@ -240,7 +269,9 @@ class StyleReportInput(BaseModel):
 
     path: str = Field(..., description="Canvas file path ending in .png")
     max_colors: int = Field(
-        default=16, ge=2, le=256,
+        default=16,
+        ge=2,
+        le=256,
         description="Color budget to compare against: 16 for sprites, 32 for full scenes",
     )
 
@@ -251,7 +282,7 @@ class StyleReportInput(BaseModel):
 
 
 class BuildRampResult(ResultModel):
-    ramp: List[str]
+    ramp: list[str]
     base_index: int
     base: str
 
@@ -292,8 +323,7 @@ class DrawCurveResult(PreviewCanvasResult):
         if "from_" in props:
             props["from"] = props.pop("from_")
         schema["required"] = [
-            "from" if name == "from_" else name
-            for name in schema.get("required", [])
+            "from" if name == "from_" else name for name in schema.get("required", [])
         ]
         return schema
 
@@ -307,7 +337,7 @@ class SpaaResult(PreviewCanvasResult):
 class PaintGridResult(PreviewCanvasResult):
     at: str
     pixels_drawn: int
-    skipped_out_of_bounds: Optional[int] = None
+    skipped_out_of_bounds: int | None = None
 
 
 class MirrorCanvasResult(PreviewCanvasResult):
@@ -320,10 +350,10 @@ class LintResult(PreviewCanvasResult):
     colors: int
     near_duplicates: int
     strays: int
-    outline_coverage: Optional[float] = None
-    issues: List[str]
-    fixed: Optional[Dict[str, int]] = None
-    score_after: Optional[int] = None
+    outline_coverage: float | None = None
+    issues: list[str]
+    fixed: dict[str, int] | None = None
+    score_after: int | None = None
 
 
 class RampMetrics(ResultModel):
@@ -342,17 +372,17 @@ class ValueMetrics(ResultModel):
 class HueMetrics(ResultModel):
     chromatic_colors: int
     hue_shift_pairs: int
-    warm_shift_percent: Optional[float] = None
+    warm_shift_percent: float | None = None
 
 
 class SilhouetteMetrics(ResultModel):
     opaque_percent: float
-    bbox: Optional[str] = None
+    bbox: str | None = None
     symmetry_percent: float
 
 
 class OutlineMetrics(ResultModel):
-    coverage: Optional[float] = None
+    coverage: float | None = None
     edge_pixels: int
 
 
@@ -368,4 +398,4 @@ class StyleReportResult(CanvasResult):
     silhouette: SilhouetteMetrics
     outline: OutlineMetrics
     dither_percent: float
-    tips: List[str]
+    tips: list[str]

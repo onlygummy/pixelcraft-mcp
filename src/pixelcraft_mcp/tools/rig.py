@@ -8,7 +8,18 @@ from typing import Any
 
 from fastmcp.utilities.types import Image
 
+from pixelcraft_mcp import rig
 from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.core.motion import loop_metrics
+from pixelcraft_mcp.files import load_canvas, resolve_rig
+from pixelcraft_mcp.preview import (
+    ToolResult,
+    auto_scale,
+    filmstrip,
+    image_result,
+    png_bytes,
+    text_result,
+)
 from pixelcraft_mcp.schemas import (
     DefineRigInput,
     DefineRigResult,
@@ -17,20 +28,17 @@ from pixelcraft_mcp.schemas import (
     RenderMotionInput,
     RenderMotionResult,
 )
-from pixelcraft_mcp.files import load_canvas, resolve_rig
-from pixelcraft_mcp.preview import auto_scale, filmstrip, image_result, png_bytes, text_result
-from pixelcraft_mcp import rig
-from pixelcraft_mcp.core.motion import loop_metrics
 
 
 @tool(
     "define_rig",
     DefineRigInput,
     title="Define Sprite Rig",
+    result=DefineRigResult,
     destructive=False,
     tags={"animation"},
 )
-async def define_rig(params: DefineRigInput) -> DefineRigResult:
+async def define_rig(params: DefineRigInput) -> ToolResult:
     """Name the movable parts of a drawn sprite so it can be animated without
     redrawing it.
 
@@ -77,8 +85,11 @@ async def define_rig(params: DefineRigInput) -> DefineRigResult:
         "frame_size": f"{fw}x{fh}",
         "parts": [
             f"{p['name']} {p['width']}x{p['height']} from ({p['x']},{p['y']}) z{p['z']}"
-            + (f" -> ({p['at_x']},{p['at_y']})"
-               if (p["at_x"], p["at_y"]) != (p["x"], p["y"]) else "")
+            + (
+                f" -> ({p['at_x']},{p['at_y']})"
+                if (p["at_x"], p["at_y"]) != (p["x"], p["y"])
+                else ""
+            )
             + (f" hangs from {p['parent']}" if "parent" in p else "")
             for p in sorted(normalized["parts"], key=lambda q: q["z"])
         ],
@@ -105,10 +116,11 @@ async def define_rig(params: DefineRigInput) -> DefineRigResult:
     "render_motion",
     RenderMotionInput,
     title="Render Motion Frames",
+    result=RenderMotionResult,
     destructive=False,
     tags={"animation"},
 )
-async def render_motion(params: RenderMotionInput) -> RenderMotionResult:
+async def render_motion(params: RenderMotionInput) -> ToolResult:
     """Generate a whole animation loop from one rigged sprite — the fast way
     to animate.
 
@@ -134,8 +146,7 @@ async def render_motion(params: RenderMotionInput) -> RenderMotionResult:
     source = params.source or rig_data.get("source")
     if not source:
         raise ValueError(
-            f"rig '{rig_p}' records no source canvas. "
-            "Pass source=<sprite.png> explicitly."
+            f"rig '{rig_p}' records no source canvas. Pass source=<sprite.png> explicitly."
         )
     src_p, src, _ = load_canvas(source)
     rig_data = rig.normalize_rig(rig_data, source_size=src.size)
@@ -166,10 +177,11 @@ async def render_motion(params: RenderMotionInput) -> RenderMotionResult:
                 f"(e.g. {clashes[0]}). Pass overwrite=true, or use a different prefix."
             )
 
-    images = rig.render_cycle(src, rig_data, motion_parts, count,
-                              ground=ground, lift=motion["lift"])
+    images = rig.render_cycle(
+        src, rig_data, motion_parts, count, ground=ground, lift=motion["lift"]
+    )
     out_dir.mkdir(parents=True, exist_ok=True)
-    for img, path in zip(images, paths):
+    for img, path in zip(images, paths, strict=True):
         img.save(path)
 
     fw, fh = rig.frame_size(rig_data, src)
@@ -205,11 +217,12 @@ async def render_motion(params: RenderMotionInput) -> RenderMotionResult:
     "motions",
     MotionsInput,
     title="Built-in Motions",
+    result=MotionsResult,
     read_only=True,
     destructive=False,
     tags={"animation", "reference"},
 )
-async def motions(params: MotionsInput) -> MotionsResult:
+async def motions(params: MotionsInput) -> ToolResult:
     """Look up the built-in motion cycles instead of authoring keyframes by hand.
 
     Without a name: lists every motion with its frame count and what it reads
@@ -218,20 +231,25 @@ async def motions(params: MotionsInput) -> MotionsResult:
     "Error: ...".
     """
     if params.name is None:
-        return text_result({
-            "motions": [
-                {"name": name, "frames": data["frames"], "notes": data["notes"],
-                 "drives": sorted(k for k in data["parts"] if k != "*") or ["* (all parts)"]}
-                for name, data in rig.MOTIONS.items()
-            ],
-            "part_names": list(rig.CONVENTIONAL_PARTS),
-            "tip": "Name your rig parts as above and the presets just work. Fetch one by "
-                   "name to get its channels, then pass an edited copy as `custom`.",
-        })
+        return text_result(
+            {
+                "motions": [
+                    {
+                        "name": name,
+                        "frames": data["frames"],
+                        "notes": data["notes"],
+                        "drives": sorted(k for k in data["parts"] if k != "*") or ["* (all parts)"],
+                    }
+                    for name, data in rig.MOTIONS.items()
+                ],
+                "part_names": list(rig.CONVENTIONAL_PARTS),
+                "tip": "Name your rig parts as above and the presets just work. Fetch one by "
+                "name to get its channels, then pass an edited copy as `custom`.",
+            }
+        )
     data = rig.MOTIONS.get(params.name.lower())
     if data is None:
         raise ValueError(
-            f"unknown motion '{params.name}'. "
-            f"Available: {', '.join(rig.MOTION_NAMES)}."
+            f"unknown motion '{params.name}'. Available: {', '.join(rig.MOTION_NAMES)}."
         )
     return text_result({"name": params.name.lower(), **data})

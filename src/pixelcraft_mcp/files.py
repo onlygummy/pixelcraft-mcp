@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
-from typing import List
+from typing import Any
 
 from PIL import Image as PILImage
 
@@ -26,9 +27,7 @@ def resolve_rig(path: str, *, must_exist: bool) -> Path:
     if p.suffix.lower() != ".json":
         raise ValueError(f"Rig path must end with '.json', got '{path}'.")
     if must_exist and not p.exists():
-        raise FileNotFoundError(
-            f"No rig at '{p}'. Define one with define_rig, or check the path."
-        )
+        raise FileNotFoundError(f"No rig at '{p}'. Define one with define_rig, or check the path.")
     return p
 
 
@@ -44,13 +43,17 @@ def load_canvas(path: str) -> tuple[Path, PILImage.Image, PILImage.Image]:
     return p, img, img.copy()
 
 
-def canvas_pixels(img: PILImage.Image):
-    """Flat pixel sequence. getdata() is deprecated from Pillow 12."""
+def canvas_pixels(img: PILImage.Image) -> Iterable[Any]:
+    """Flat pixel sequence: RGBA tuples for canvases, ints for L/1 masks.
+
+    get_flattened_data() replaces getdata(), which Pillow 12 deprecated.
+    """
     getter = getattr(img, "get_flattened_data", None)
-    return getter() if getter is not None else img.getdata()
+    data: Any = getter() if getter is not None else img.getdata()
+    return data
 
 
-def load_frames(frame_paths: List[str]) -> List[PILImage.Image]:
+def load_frames(frame_paths: list[str]) -> list[PILImage.Image]:
     """Load animation frames and refuse mixed canvas sizes up front."""
     frames = [load_canvas(fp)[1] for fp in frame_paths]
     sizes = {f.size for f in frames}

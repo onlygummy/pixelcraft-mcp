@@ -2,18 +2,27 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Tuple
 from PIL import Image as PILImage
-from pixelcraft_mcp.core.color import _luma, color_distance, color_hex
 
+from pixelcraft_mcp.core.color import RGBA, _luma, color_distance, color_hex
+from pixelcraft_mcp.imageops import Pixels, load_pixels
 
 NEAR_DUPLICATE = 14.0  # redmean distance under which two colors read as one
 STRAY_CONTRAST = 40.0  # an orphan pixel closer than this to its surroundings is noise
 
 _PARTNER_OFFSETS = [(dx, dy) for dy in range(-2, 3) for dx in range(-2, 3) if dx or dy] + [
-    (4, 0), (-4, 0), (0, 4), (0, -4), (4, 4), (-4, -4), (4, -4), (-4, 4)]
+    (4, 0),
+    (-4, 0),
+    (0, 4),
+    (0, -4),
+    (4, 4),
+    (-4, -4),
+    (4, -4),
+    (-4, 4),
+]
 
-def _has_partner(px, x: int, y: int, w: int, h: int, c) -> bool:
+
+def _has_partner(px: Pixels, x: int, y: int, w: int, h: int, c: RGBA) -> bool:
     """Dither and texture always have a same-colored pixel close by on their
     pattern; a speck of noise does not."""
     for dx, dy in _PARTNER_OFFSETS:
@@ -23,20 +32,24 @@ def _has_partner(px, x: int, y: int, w: int, h: int, c) -> bool:
                 return True
     return False
 
-def outline_stats(img: PILImage.Image) -> Tuple[Optional[float], int]:
+
+def outline_stats(img: PILImage.Image) -> tuple[float | None, int]:
     """Outline coverage of the silhouette edge: share of edge pixels darker
     than the pixel just inside them (near 0 = no outline, near 1 = full;
     in between is a half-finished outline), plus the edge pixel count."""
     w, h = img.size
-    px = img.load()
+    px = load_pixels(img)
     edge = dark = 0
     for y in range(h):
         for x in range(w):
             c = px[x, y]
             if c[3] == 0:
                 continue
-            outward = [(dx, dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
-                       if not (0 <= x + dx < w and 0 <= y + dy < h) or px[x + dx, y + dy][3] == 0]
+            outward = [
+                (dx, dy)
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                if not (0 <= x + dx < w and 0 <= y + dy < h) or px[x + dx, y + dy][3] == 0
+            ]
             if not outward:
                 continue
             dx, dy = outward[0]
@@ -50,7 +63,7 @@ def outline_stats(img: PILImage.Image) -> Tuple[Optional[float], int]:
     return coverage, edge
 
 
-def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> Dict[str, object]:
+def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> dict[str, object]:
     """Find (and optionally fix) what makes a piece look inconsistent.
 
     * near-duplicate colors — two colors no viewer can tell apart split one
@@ -65,8 +78,8 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> Dict[s
     * color budget, partial alpha, and outline coverage are reported.
     """
     w, h = img.size
-    px = img.load()
-    counts: Dict[Tuple[int, int, int], int] = {}
+    px = load_pixels(img)
+    counts: dict[tuple[int, int, int], int] = {}
     partial = 0
     for y in range(h):
         for x in range(w):
@@ -77,14 +90,14 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> Dict[s
                 partial += 1
             counts[c[:3]] = counts.get(c[:3], 0) + 1
 
-    issues: List[str] = []
+    issues: list[str] = []
     fixed = {"merged_colors": 0, "strays_cleaned": 0}
 
     colors = sorted(counts, key=lambda c: -counts[c])
     dupes = []
-    merge: Dict[Tuple[int, int, int], Tuple[int, int, int]] = {}
+    merge: dict[tuple[int, int, int], tuple[int, int, int]] = {}
     for i, a in enumerate(colors):
-        for b in colors[i + 1:]:
+        for b in colors[i + 1 :]:
             if b in merge or a in merge:
                 continue
             d = color_distance(a, b)
@@ -94,9 +107,11 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> Dict[s
     if dupes:
         issues.append(
             f"{len(dupes)} near-duplicate color pair(s) — merge them so each material "
-            "reads as one ramp: " + ", ".join(
-                f"{color_hex(b + (255,))}({counts[b]}px)->{color_hex(a + (255,))}"
-                for a, b, _ in dupes[:8])
+            "reads as one ramp: "
+            + ", ".join(
+                f"{color_hex((*b, 255))}({counts[b]}px)->{color_hex((*a, 255))}"
+                for a, b, _ in dupes[:8]
+            )
         )
         if fix:
             for y in range(h):
@@ -107,14 +122,18 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> Dict[s
             fixed["merged_colors"] = len(merge)
 
     strays = []
-    snap = img.copy().load() if fix else px
+    snap = load_pixels(img.copy()) if fix else px
     for y in range(h):
         for x in range(w):
             c = snap[x, y]
             if c[3] == 0:
                 continue
-            nbs = [snap[x + dx, y + dy] for dx in (-1, 0, 1) for dy in (-1, 0, 1)
-                   if (dx or dy) and 0 <= x + dx < w and 0 <= y + dy < h]
+            nbs = [
+                snap[x + dx, y + dy]
+                for dx in (-1, 0, 1)
+                for dy in (-1, 0, 1)
+                if (dx or dy) and 0 <= x + dx < w and 0 <= y + dy < h
+            ]
             if len(nbs) < 8:
                 continue
             opaque = [n[:3] for n in nbs if n[3]]
@@ -132,7 +151,7 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> Dict[s
         )
         if fix:
             for x, y, major in strays:
-                px[x, y] = major + (px[x, y][3],)
+                px[x, y] = (*major, px[x, y][3])
             fixed["strays_cleaned"] = len(strays)
 
     n_colors = len({px[x, y][:3] for y in range(h) for x in range(w) if px[x, y][3]})
@@ -162,7 +181,7 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> Dict[s
     score -= min(20, 2 * max(0, n_colors - max_colors))
     if coverage is not None and edge >= 24 and 0.35 <= coverage <= 0.8:
         score -= 10
-    report: Dict[str, object] = {
+    report: dict[str, object] = {
         "score": max(0, score),
         "colors": n_colors,
         "near_duplicates": len(dupes),

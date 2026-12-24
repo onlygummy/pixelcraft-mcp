@@ -8,6 +8,9 @@ from pathlib import Path
 from PIL import Image as PILImage
 
 from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.constants import MAX_FRAMES
+from pixelcraft_mcp.files import load_canvas, load_frames, resolve_canvas
+from pixelcraft_mcp.preview import ToolResult, text_result, to_gif_frame, upscaled
 from pixelcraft_mcp.schemas import (
     ExportGifInput,
     ExportGifResult,
@@ -18,19 +21,17 @@ from pixelcraft_mcp.schemas import (
     SliceSpritesheetInput,
     SliceSpritesheetResult,
 )
-from pixelcraft_mcp.constants import MAX_FRAMES
-from pixelcraft_mcp.files import load_canvas, load_frames, resolve_canvas
-from pixelcraft_mcp.preview import text_result, to_gif_frame, upscaled
 
 
 @tool(
     "export_png",
     ExportPngInput,
     title="Export Scaled PNG",
+    result=ExportPngResult,
     destructive=False,
     tags={"export"},
 )
-async def export_png(params: ExportPngInput) -> ExportPngResult:
+async def export_png(params: ExportPngInput) -> ToolResult:
     """Export a canvas as an upscaled PNG with crisp nearest-neighbor pixels.
 
     The source canvas is untouched; the export is written to out_path (parent
@@ -43,23 +44,26 @@ async def export_png(params: ExportPngInput) -> ExportPngResult:
     out.parent.mkdir(parents=True, exist_ok=True)
     scaled = upscaled(img, params.scale)
     scaled.save(out)
-    return text_result({
-        "source": params.path,
-        "exported": str(out),
-        "scale": params.scale,
-        "width": scaled.width,
-        "height": scaled.height,
-    })
+    return text_result(
+        {
+            "source": params.path,
+            "exported": str(out),
+            "scale": params.scale,
+            "width": scaled.width,
+            "height": scaled.height,
+        }
+    )
 
 
 @tool(
     "export_gif",
     ExportGifInput,
     title="Export Animated GIF",
+    result=ExportGifResult,
     destructive=False,
     tags={"export", "animation"},
 )
-async def export_gif(params: ExportGifInput) -> ExportGifResult:
+async def export_gif(params: ExportGifInput) -> ToolResult:
     """Combine same-size canvas PNGs into a looping animated GIF.
 
     Frames play in the order given at duration_ms per frame (or per-frame
@@ -94,24 +98,27 @@ async def export_gif(params: ExportGifInput) -> ExportGifResult:
         disposal=2,
         transparency=255,
     )
-    return text_result({
-        "exported": str(out),
-        "frames": len(frames),
-        "frames_played": len(order),
-        "scale": params.scale,
-        "width": frames[0].width,
-        "height": frames[0].height,
-    })
+    return text_result(
+        {
+            "exported": str(out),
+            "frames": len(frames),
+            "frames_played": len(order),
+            "scale": params.scale,
+            "width": frames[0].width,
+            "height": frames[0].height,
+        }
+    )
 
 
 @tool(
     "export_spritesheet",
     ExportSpritesheetInput,
     title="Export Spritesheet",
+    result=ExportSpritesheetResult,
     destructive=False,
     tags={"export", "animation"},
 )
-async def export_spritesheet(params: ExportSpritesheetInput) -> ExportSpritesheetResult:
+async def export_spritesheet(params: ExportSpritesheetInput) -> ToolResult:
     """Pack same-size canvas PNGs into a single spritesheet PNG grid.
 
     Frames are placed left-to-right, top-to-bottom, `columns` per row (all in
@@ -130,26 +137,29 @@ async def export_spritesheet(params: ExportSpritesheetInput) -> ExportSpriteshee
         sheet.paste(frame, ((i % cols) * fw, (i // cols) * fh))
     out.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out)
-    return text_result({
-        "exported": str(out),
-        "frames": len(frames),
-        "columns": cols,
-        "rows": rows,
-        "frame_width": fw,
-        "frame_height": fh,
-        "width": sheet.width,
-        "height": sheet.height,
-    })
+    return text_result(
+        {
+            "exported": str(out),
+            "frames": len(frames),
+            "columns": cols,
+            "rows": rows,
+            "frame_width": fw,
+            "frame_height": fh,
+            "width": sheet.width,
+            "height": sheet.height,
+        }
+    )
 
 
 @tool(
     "slice_spritesheet",
     SliceSpritesheetInput,
     title="Slice Spritesheet",
+    result=SliceSpritesheetResult,
     destructive=False,
     tags={"export", "animation"},
 )
-async def slice_spritesheet(params: SliceSpritesheetInput) -> SliceSpritesheetResult:
+async def slice_spritesheet(params: SliceSpritesheetInput) -> ToolResult:
     """Split a spritesheet PNG into individual frame canvases — the way to
     bring existing game assets in for editing or re-animation.
 
@@ -179,12 +189,14 @@ async def slice_spritesheet(params: SliceSpritesheetInput) -> SliceSpritesheetRe
     skipped = 0
     for row in range(rows):
         for col in range(cols):
-            tile = sheet.crop((
-                col * params.frame_width,
-                row * params.frame_height,
-                (col + 1) * params.frame_width,
-                (row + 1) * params.frame_height,
-            ))
+            tile = sheet.crop(
+                (
+                    col * params.frame_width,
+                    row * params.frame_height,
+                    (col + 1) * params.frame_width,
+                    (row + 1) * params.frame_height,
+                )
+            )
             if params.skip_empty and tile.getchannel("A").getbbox() is None:
                 skipped += 1
                 continue
@@ -198,10 +210,12 @@ async def slice_spritesheet(params: SliceSpritesheetInput) -> SliceSpritesheetRe
             written.append(str(dest))
     if not written:
         raise ValueError("every tile in the sheet was fully transparent; nothing was written.")
-    return text_result({
-        "source": params.path,
-        "out_dir": str(out_dir),
-        "frames_written": len(written),
-        "skipped_empty": skipped,
-        "frame_paths": written,
-    })
+    return text_result(
+        {
+            "source": params.path,
+            "out_dir": str(out_dir),
+            "frames_written": len(written),
+            "skipped_empty": skipped,
+            "frame_paths": written,
+        }
+    )

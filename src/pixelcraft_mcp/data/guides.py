@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Dict, List
-from pixelcraft_mcp.core.grid import paint_grid
-
-
-GUIDES: Dict[str, str] = {
+GUIDES: dict[str, str] = {
     "workflow": """PIXEL ART WORKFLOW — follow these stages IN ORDER. Do not skip ahead.
 After every stage call view_canvas and check the listed gate before continuing.
 
@@ -68,7 +64,6 @@ TOKEN DISCIPLINE — two rules, both worth more than they look.
 
 Symmetric subject? Draw the left half through stage 5, mirror_canvas,
 then break symmetry (weapon, pose, lighting on one side).""",
-
     "sizing": """CANVAS SIZE — pick from what the subject needs, then double it if the
 request says 'detailed'. Pixel art fails when the canvas is too big (empty,
 noisy) OR too small (no room for shading). Sweet spots:
@@ -87,7 +82,6 @@ Rules of thumb:
   - Leave 1-2px transparent margin all around for the outline pass.
   - 'Highly detailed X' => 48x48 minimum + 7-step ramp + selective outline.
   - When in doubt go SMALLER; crisp beats mushy.""",
-
     "color": """COLOR — palette discipline is what makes art look professional.
 
   1. RAMPS, NOT COLORS. Materials get a 5-step ramp (build_ramp), not one
@@ -108,7 +102,6 @@ Rules of thumb:
      gaps, warm/cool hue shift, value-band shares, silhouette, outline and
      dither numbers without touching the file; use it beside lint to compare
      drafts and confirm a finish pass.""",
-
     "shading": """SHADING — form comes from VALUE placed with intent.
 
   ONE LIGHT SOURCE. Decide direction before shading anything; every
@@ -138,7 +131,6 @@ Rules of thumb:
 
   BIG SMOOTH AREAS: draw_gradient with your ramp + dither='bayer4'
   (sky, glow falloff, underwater). Never leave hard bands on areas > ~20px.""",
-
     "dithering": """DITHERING — blending two ramp steps with a pattern. Powerful, easy to overdo.
 
   USE for: skies and large gradients (bayer4), soft round shading on areas
@@ -151,7 +143,6 @@ Rules of thumb:
   By hand (paint_grid): alternate two adjacent ramp steps in a 1px
   checker along the boundary between their bands, 2-4px wide zone.
   Only ever dither ADJACENT ramp steps — never distant colors.""",
-
     "materials": """MATERIALS — what sells each surface (apply after flat colors):
 
   METAL   High contrast: use 7-step ramp, skip steps between bands (hard
@@ -182,7 +173,6 @@ Rules of thumb:
           broken every 2-3px.
   SKIN    3-4 step ramp, warm; shadows toward red/purple never green; blush =
           midtone+1 on cheeks; keep faces LOW detail at small sizes.""",
-
     "characters": """CHARACTERS — order of operations matters more than talent.
 
   1. PROPORTIONS by canvas height (heroic): head 1/3.5, shoulders 2 heads
@@ -202,7 +192,6 @@ Rules of thumb:
   7. FINISH: selective outline; ground shadow ellipse so they don't float.
   Named characters: get the 2-3 iconic features right (mask eyes, chest
   emblem, color split) and simplify everything else aggressively.""",
-
     "scenes": """SCENES — a scene is 3 flat layers plus consistent light, not a photo.
 
   1. LAYERS: background (sky/far), midground (subject), foreground (frame
@@ -220,7 +209,6 @@ Rules of thumb:
      every standing object with a contact shadow.
   6. Readability check: view_canvas — squint; if the subject doesn't pop
      instantly, darken the background or brighten the subject's rim.""",
-
     "animation": """ANIMATION — do NOT draw frame by frame. Draw ONE sprite, rig it,
 and let the server pose the frames. An 8-frame walk should cost one drawing.
 

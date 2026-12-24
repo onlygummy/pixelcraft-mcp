@@ -6,10 +6,26 @@ import json
 from pathlib import Path
 
 from fastmcp.utilities.types import Image
-from PIL import Image as PILImage, ImageChops
+from PIL import Image as PILImage
+from PIL import ImageChops
 
 from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.core import motion
+from pixelcraft_mcp.core.color import color_hex, outline_color, parse_color
+from pixelcraft_mcp.files import canvas_pixels, load_canvas, load_frames, resolve_canvas
+from pixelcraft_mcp.imageops import dilate, ghost, load_mask_pixels, load_pixels
+from pixelcraft_mcp.preview import (
+    ToolResult,
+    auto_scale,
+    filmstrip,
+    image_result,
+    png_bytes,
+    preview_image,
+    result,
+    text_result,
+)
 from pixelcraft_mcp.schemas import (
+    _ANCHOR_FRACTIONS,
     ApplyPaletteInput,
     ApplyPaletteResult,
     CheckLoopInput,
@@ -32,32 +48,19 @@ from pixelcraft_mcp.schemas import (
     ShiftCanvasResult,
     ViewFramesInput,
     ViewFramesResult,
-    _ANCHOR_FRACTIONS,
 )
-from pixelcraft_mcp.files import canvas_pixels, load_canvas, load_frames, resolve_canvas
-from pixelcraft_mcp.imageops import dilate, ghost
-from pixelcraft_mcp.preview import (
-    auto_scale,
-    filmstrip,
-    image_result,
-    png_bytes,
-    preview_image,
-    result,
-    text_result,
-)
-from pixelcraft_mcp.core import motion
-from pixelcraft_mcp.core.color import color_hex, outline_color, parse_color
 
 
 @tool(
     "duplicate_canvas",
     DuplicateCanvasInput,
     title="Duplicate Canvas",
+    result=DuplicateCanvasResult,
     destructive=False,
     idempotent=False,
     tags={"canvas", "animation"},
 )
-async def duplicate_canvas(params: DuplicateCanvasInput) -> DuplicateCanvasResult:
+async def duplicate_canvas(params: DuplicateCanvasInput) -> ToolResult:
     """Copy a canvas to a new file — the standard way to start the next
     animation frame from the current one, then edit only what moves.
 
@@ -70,16 +73,25 @@ async def duplicate_canvas(params: DuplicateCanvasInput) -> DuplicateCanvasResul
         raise ValueError(f"'{dest}' already exists. Pass overwrite=true to replace it.")
     dest.parent.mkdir(parents=True, exist_ok=True)
     img.save(dest)
-    return text_result({
-        "source": params.path,
-        "canvas": str(dest),
-        "width": img.width,
-        "height": img.height,
-    })
+    return text_result(
+        {
+            "source": params.path,
+            "canvas": str(dest),
+            "width": img.width,
+            "height": img.height,
+        }
+    )
 
 
-@tool("copy_region", CopyRegionInput, title="Copy Region", batch=True, tags={"canvas"})
-async def copy_region(params: CopyRegionInput) -> CopyRegionResult:
+@tool(
+    "copy_region",
+    CopyRegionInput,
+    title="Copy Region",
+    result=CopyRegionResult,
+    batch=True,
+    tags={"canvas"},
+)
+async def copy_region(params: CopyRegionInput) -> ToolResult:
     """Copy a rectangular region from one canvas onto another (or within the
     same canvas) — for moving limbs between frames, stamping repeated parts,
     or compositing a sprite onto a background.
@@ -111,8 +123,7 @@ async def copy_region(params: CopyRegionInput) -> CopyRegionResult:
     bottom = min(region.height, dest.height - dy)
     if left_clip >= right or top_clip >= bottom:
         raise ValueError(
-            f"the region lands entirely outside the {dest.width}x{dest.height} "
-            "destination canvas."
+            f"the region lands entirely outside the {dest.width}x{dest.height} destination canvas."
         )
     region = region.crop((left_clip, top_clip, right, bottom))
     at = (dx + left_clip, dy + top_clip)
@@ -135,11 +146,12 @@ async def copy_region(params: CopyRegionInput) -> CopyRegionResult:
     "shift_canvas",
     ShiftCanvasInput,
     title="Shift Canvas",
+    result=ShiftCanvasResult,
     idempotent=False,
     batch=True,
     tags={"canvas"},
 )
-async def shift_canvas(params: ShiftCanvasInput) -> ShiftCanvasResult:
+async def shift_canvas(params: ShiftCanvasInput) -> ToolResult:
     """Shift the whole canvas by (dx, dy) pixels — quick motion between
     animation frames (bobbing, jumping, sliding).
 
@@ -164,11 +176,12 @@ async def shift_canvas(params: ShiftCanvasInput) -> ShiftCanvasResult:
     "resize_canvas",
     ResizeCanvasInput,
     title="Resize Canvas Bounds",
+    result=ResizeCanvasResult,
     idempotent=False,
     batch=True,
     tags={"canvas"},
 )
-async def resize_canvas(params: ResizeCanvasInput) -> ResizeCanvasResult:
+async def resize_canvas(params: ResizeCanvasInput) -> ToolResult:
     """Change the canvas bounds without scaling the art — grow the canvas
     (new space is transparent) or crop it, with the existing art held at the
     chosen anchor.
@@ -198,11 +211,12 @@ async def resize_canvas(params: ResizeCanvasInput) -> ResizeCanvasResult:
     "scale_canvas",
     ScaleCanvasInput,
     title="Scale Canvas Art",
+    result=ScaleCanvasResult,
     idempotent=False,
     batch=True,
     tags={"canvas"},
 )
-async def scale_canvas(params: ScaleCanvasInput) -> ScaleCanvasResult:
+async def scale_canvas(params: ScaleCanvasInput) -> ToolResult:
     """Rescale the canvas and its art to new dimensions with nearest-neighbor
     sampling (no blurring).
 
@@ -222,10 +236,11 @@ async def scale_canvas(params: ScaleCanvasInput) -> ScaleCanvasResult:
     "apply_palette",
     ApplyPaletteInput,
     title="Apply Palette",
+    result=ApplyPaletteResult,
     batch=True,
     tags={"craft", "drawing"},
 )
-async def apply_palette(params: ApplyPaletteInput) -> ApplyPaletteResult:
+async def apply_palette(params: ApplyPaletteInput) -> ToolResult:
     """Snap every opaque pixel to the nearest color in a given palette —
     enforce a consistent game palette across sprites or clean up stray colors.
 
@@ -238,7 +253,10 @@ async def apply_palette(params: ApplyPaletteInput) -> ApplyPaletteResult:
     palette = [parse_color(c)[:3] for c in params.palette]
 
     def nearest(rgb: tuple[int, int, int]) -> tuple[int, int, int]:
-        return min(palette, key=lambda c: (c[0] - rgb[0]) ** 2 + (c[1] - rgb[1]) ** 2 + (c[2] - rgb[2]) ** 2)
+        return min(
+            palette,
+            key=lambda c: (c[0] - rgb[0]) ** 2 + (c[1] - rgb[1]) ** 2 + (c[2] - rgb[2]) ** 2,
+        )
 
     mapping: dict[tuple[int, int, int], tuple[int, int, int]] = {}
     data = list(canvas_pixels(img))
@@ -266,10 +284,11 @@ async def apply_palette(params: ApplyPaletteInput) -> ApplyPaletteResult:
     "outline_sprite",
     OutlineInput,
     title="Outline Sprite",
+    result=OutlineSpriteResult,
     batch=True,
     tags={"craft", "drawing"},
 )
-async def outline_sprite(params: OutlineInput) -> OutlineSpriteResult:
+async def outline_sprite(params: OutlineInput) -> ToolResult:
     """Draw a 1px outline around all opaque art on the canvas — the classic
     finishing pass that makes sprites pop against any background.
 
@@ -292,8 +311,8 @@ async def outline_sprite(params: OutlineInput) -> OutlineSpriteResult:
             "Outlines are drawn on transparent pixels next to opaque art."
         )
     if params.mode == OutlineMode.SELECTIVE:
-        px = img.load()
-        ring_px = ring.load()
+        px = load_pixels(img)
+        ring_px = load_mask_pixels(ring)
         present = {c[:3] for c in canvas_pixels(img) if c[3]}
         cache: dict[tuple[int, int, int], tuple[int, int, int]] = {}
         for y in range(img.height):
@@ -303,8 +322,14 @@ async def outline_sprite(params: OutlineInput) -> OutlineSpriteResult:
                 neighbors = [
                     px[nx, ny][:3]
                     for nx, ny in (
-                        (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1),
-                        (x - 1, y - 1), (x + 1, y - 1), (x - 1, y + 1), (x + 1, y + 1),
+                        (x - 1, y),
+                        (x + 1, y),
+                        (x, y - 1),
+                        (x, y + 1),
+                        (x - 1, y - 1),
+                        (x + 1, y - 1),
+                        (x - 1, y + 1),
+                        (x + 1, y + 1),
                     )
                     if 0 <= nx < img.width and 0 <= ny < img.height and px[nx, ny][3] > 0
                 ]
@@ -315,7 +340,7 @@ async def outline_sprite(params: OutlineInput) -> OutlineSpriteResult:
                 if dark is None:
                     dark = outline_color(src, present | set(cache.values()))
                     cache[src] = dark
-                px[x, y] = dark + (255,)
+                px[x, y] = (*dark, 255)
     else:
         img.paste(color, mask=ring)
     img.save(p)
@@ -333,11 +358,12 @@ async def outline_sprite(params: OutlineInput) -> OutlineSpriteResult:
     "onion_view",
     OnionViewInput,
     title="Onion-Skin View",
+    result=OnionViewResult,
     read_only=True,
     destructive=False,
     tags={"animation", "inspection"},
 )
-async def onion_view(params: OnionViewInput) -> OnionViewResult:
+async def onion_view(params: OnionViewInput) -> ToolResult:
     """Render the current frame over faded ghosts of up to 3 earlier frames —
     onion-skinning, the standard way to judge motion between animation frames.
 
@@ -346,12 +372,12 @@ async def onion_view(params: OnionViewInput) -> OnionViewResult:
     frame colors overlap too much. Nothing is written to disk. Returns a text
     summary plus the rendered image. On failure returns "Error: ...".
     """
-    frames = load_frames([params.path] + params.previous_paths)
+    frames = load_frames([params.path, *params.previous_paths])
     current, ghosts = frames[0], frames[1:]
     tint = parse_color(params.tint) if params.tint else None
     opacities = [0.35, 0.20, 0.12]
     composite = PILImage.new("RGBA", current.size, (0, 0, 0, 0))
-    for frame, opacity in reversed(list(zip(ghosts, opacities))):
+    for frame, opacity in reversed(list(zip(ghosts, opacities, strict=False))):
         composite.alpha_composite(ghost(frame, opacity, tint))
     composite.alpha_composite(current)
     scale = params.scale or auto_scale(composite)
@@ -372,11 +398,12 @@ async def onion_view(params: OnionViewInput) -> OnionViewResult:
     "view_frames",
     ViewFramesInput,
     title="View Frames Filmstrip",
+    result=ViewFramesResult,
     read_only=True,
     destructive=False,
     tags={"animation", "inspection"},
 )
-async def view_frames(params: ViewFramesInput) -> ViewFramesResult:
+async def view_frames(params: ViewFramesInput) -> ToolResult:
     """Render several same-size canvases side by side as one filmstrip image —
     review a whole animation or sprite set at a glance.
 
@@ -402,11 +429,12 @@ async def view_frames(params: ViewFramesInput) -> ViewFramesResult:
     "check_loop",
     CheckLoopInput,
     title="Check Animation Loop",
+    result=CheckLoopResult,
     read_only=True,
     destructive=False,
     tags={"animation", "inspection"},
 )
-async def check_loop(params: CheckLoopInput) -> CheckLoopResult:
+async def check_loop(params: CheckLoopInput) -> ToolResult:
     """Measure a frame sequence as a loop: per-frame changed pixels, ground
     shift, and whether the seam (last frame back to frame 0) reads as a jump.
 

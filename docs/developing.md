@@ -35,7 +35,27 @@ uv run python -m unittest discover -s tests
 ```
 
 CI runs the same tests and `uv build` on Ubuntu and Windows with Python 3.11
-and 3.14 (`.github/workflows/ci.yml`).
+and 3.14, and a separate `lint` job runs `ruff check`, `ruff format --check`,
+and `ty check` on Linux with Python 3.14 (`.github/workflows/ci.yml`).
+
+## Lint, format, and type check
+
+`uv sync` installs the `dev` dependency group: ruff (linter and formatter) and
+ty (type checker). Ruff is configured in `pyproject.toml` under `[tool.ruff]`
+with line length 100 and an explicit rule selection, so a ruff upgrade cannot
+silently change the rule set. ty is configured under `[tool.ty]`.
+
+Run the checks, then apply fixes or formatting:
+
+```bash
+uv run ruff check
+uv run ruff check --fix
+uv run ruff format
+uv run ruff format --check
+uv run ty check
+```
+
+`ruff format --check` also checks the Python code blocks in the Markdown docs.
 
 ## Build and publish
 
@@ -73,4 +93,6 @@ The package lives in `src/pixelcraft_mcp/` with `tools/`, `core/`, `data/`,
 `ToolResult` envelope), `files.py`, `skills.py` (the `pixel-art` Agent Skill
 built from the shared guide and palette data), `app.py` (the FastMCP instance
 and `tool()` decorator), `server.py` (imports every tool module and exposes the
-ready `mcp`), and `rig.py`.
+ready `mcp`), `imageops.py` (typed pixel accessors `load_pixels`,
+`load_mask_pixels`, and `color_counts`, used in place of Pillow's `load()` and
+`getpixel`), and `rig.py`.

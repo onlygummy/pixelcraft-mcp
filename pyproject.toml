@@ -22,6 +22,30 @@ dependencies = [
 [project.scripts]
 pixelcraft-mcp = "pixelcraft_mcp.__main__:main"
 
+[dependency-groups]
+dev = [
+    "ruff>=0.17.8,<1.0.0",
+    "ty>=1.5.0,<2.0.0",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "I", "UP", "RUF", "ISC", "BLE", "TRY", "PLR0402"]
+ignore = ["TRY003"]
+
+[tool.ruff.lint.per-file-ignores]
+# These imports exist to register every tool module, they are not unused.
+"src/pixelcraft_mcp/server.py" = ["F401"]
+# Rig validation raises ValueError per the MCP error contract.
+"src/pixelcraft_mcp/rig.py" = ["TRY004"]
+
+[tool.ty.environment]
+python-version = "3.11"
+
 [build-system]
 requires = ["uv_build>=0.13.5,<0.15.0"]
 build-backend = "uv_build"

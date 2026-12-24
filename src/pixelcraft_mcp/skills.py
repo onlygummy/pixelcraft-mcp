@@ -25,11 +25,7 @@ def _palettes_markdown() -> str:
 
 def build_skill() -> Skill:
     """Build the pixel-art skill from GUIDES and PALETTES, one source of truth."""
-    files = {
-        f"{topic}.md": text
-        for topic, text in GUIDES.items()
-        if topic != "workflow"
-    }
+    files = {f"{topic}.md": text for topic, text in GUIDES.items() if topic != "workflow"}
     files["palettes.md"] = _palettes_markdown()
     return Skill(
         name=SKILL_NAME,

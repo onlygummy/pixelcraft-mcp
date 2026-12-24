@@ -2,13 +2,14 @@
 
 Run: python -m unittest
 """
+
 import importlib
 import pkgutil
 import unittest
 
 from pydantic import BaseModel
 
-import pixelcraft_mcp.schemas as schemas
+from pixelcraft_mcp import schemas
 
 
 class SchemaPackageTest(unittest.TestCase):

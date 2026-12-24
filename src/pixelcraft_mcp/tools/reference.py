@@ -3,21 +3,22 @@
 from __future__ import annotations
 
 from pixelcraft_mcp.app import tool
-from pixelcraft_mcp.schemas import GuideInput, PalettesInput, PalettesResult
-from pixelcraft_mcp.preview import text_result
-from pixelcraft_mcp.data.guides import GUIDES, GUIDE_TOPICS
+from pixelcraft_mcp.data.guides import GUIDE_TOPICS, GUIDES
 from pixelcraft_mcp.data.palettes import PALETTES
+from pixelcraft_mcp.preview import ToolResult, text_result
+from pixelcraft_mcp.schemas import GuideInput, PalettesInput, PalettesResult
 
 
 @tool(
     "palettes",
     PalettesInput,
     title="Curated Palettes",
+    result=PalettesResult,
     read_only=True,
     destructive=False,
     tags={"craft", "reference"},
 )
-async def palettes(params: PalettesInput) -> PalettesResult:
+async def palettes(params: PalettesInput) -> ToolResult:
     """Fetch battle-tested pixel-art palettes instead of inventing colors.
 
     Without a name: lists every palette with its character notes. With a name:
@@ -26,19 +27,18 @@ async def palettes(params: PalettesInput) -> PalettesResult:
     palette look good together. Returns JSON. On failure returns "Error: ...".
     """
     if params.name is None:
-        return text_result({
-            "palettes": [
-                {"name": name, "size": len(data["colors"]), "notes": data["notes"]}
-                for name, data in PALETTES.items()
-            ],
-            "tip": "Fetch one by name, or build custom ramps with build_ramp.",
-        })
+        return text_result(
+            {
+                "palettes": [
+                    {"name": name, "size": len(data["colors"]), "notes": data["notes"]}
+                    for name, data in PALETTES.items()
+                ],
+                "tip": "Fetch one by name, or build custom ramps with build_ramp.",
+            }
+        )
     data = PALETTES.get(params.name.lower())
     if data is None:
-        raise ValueError(
-            f"unknown palette '{params.name}'. "
-            f"Available: {', '.join(PALETTES)}."
-        )
+        raise ValueError(f"unknown palette '{params.name}'. Available: {', '.join(PALETTES)}.")
     return text_result({"name": params.name.lower(), **data})
 
 
@@ -70,8 +70,5 @@ async def guide(params: GuideInput) -> str:
         )
     topic = params.topic.lower()
     if topic not in GUIDES:
-        raise ValueError(
-            f"unknown topic '{params.topic}'. "
-            f"Available: {', '.join(GUIDE_TOPICS)}."
-        )
+        raise ValueError(f"unknown topic '{params.topic}'. Available: {', '.join(GUIDE_TOPICS)}.")
     return GUIDES[topic]

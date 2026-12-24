@@ -8,13 +8,14 @@ finish pass.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from PIL import Image as PILImage
 from PIL import ImageChops
 
 from pixelcraft_mcp.core.color import HIGHLIGHT_HUE, _luma, _rgb_to_hsl, color_distance
 from pixelcraft_mcp.core.lint import NEAR_DUPLICATE, outline_stats
+from pixelcraft_mcp.imageops import load_pixels
 
 # Adjacent colors closer than this on the cube read as one dithered blend.
 DITHER_DISTANCE = 32.0
@@ -29,17 +30,17 @@ CHROMA_MIN_LUMA_STEP = 8.0
 WARM_HUE_SHIFT = 5.0
 
 
-def _is_pure(rgb: Tuple[int, int, int]) -> bool:
+def _is_pure(rgb: tuple[int, int, int]) -> bool:
     """True for extreme colors: near-black, near-white, or neon saturated."""
-    _, s, l = _rgb_to_hsl(rgb)
-    return s >= 0.99 or l <= 0.02 or l >= 0.98
+    _, s, light = _rgb_to_hsl(rgb)
+    return s >= 0.99 or light <= 0.02 or light >= 0.98
 
 
-def _palette_metrics(counts: Dict[Tuple[int, int, int], int], max_colors: int) -> Dict[str, Any]:
+def _palette_metrics(counts: dict[tuple[int, int, int], int], max_colors: int) -> dict[str, Any]:
     colors = sorted(counts, key=lambda c: _luma(c))
     dupes = 0
     for i, a in enumerate(colors):
-        for b in colors[i + 1:]:
+        for b in colors[i + 1 :]:
             if color_distance(a, b) < NEAR_DUPLICATE:
                 dupes += 1
     lumas = [_luma(c) for c in colors]
@@ -68,12 +69,16 @@ def _palette_metrics(counts: Dict[Tuple[int, int, int], int], max_colors: int) -
 
 
 def _value_metrics(
-    counts: Dict[Tuple[int, int, int], int], lumas: List[float], luma_range: float
-) -> Dict[str, float]:
+    counts: dict[tuple[int, int, int], int], lumas: list[float], luma_range: float
+) -> dict[str, float]:
     """Share of opaque pixels in the ramp's shadow, mid, and highlight thirds."""
     total = sum(counts.values())
     if total == 0 or luma_range <= 0:
-        return {"shadow_percent": 0.0, "mid_percent": 100.0 if total else 0.0, "highlight_percent": 0.0}
+        return {
+            "shadow_percent": 0.0,
+            "mid_percent": 100.0 if total else 0.0,
+            "highlight_percent": 0.0,
+        }
     base = lumas[0]
     bands = [0, 0, 0]
     for rgb, count in counts.items():
@@ -92,7 +97,7 @@ def _warm_distance(hue: float) -> float:
     return min(diff, 360.0 - diff)
 
 
-def _hue_metrics(colors: List[Tuple[int, int, int]]) -> Dict[str, Any]:
+def _hue_metrics(colors: list[tuple[int, int, int]]) -> dict[str, Any]:
     """Count luma-adjacent chromatic palette steps where the lighter one is warmer.
 
     Warmer means closer on the hue circle to the warm highlight target, so a
@@ -118,7 +123,7 @@ def _hue_metrics(colors: List[Tuple[int, int, int]]) -> Dict[str, Any]:
     }
 
 
-def _silhouette_metrics(img: PILImage.Image) -> Dict[str, Any]:
+def _silhouette_metrics(img: PILImage.Image) -> dict[str, Any]:
     w, h = img.size
     alpha = img.getchannel("A")
     mask = alpha.point(lambda a: 255 if a > 0 else 0)
@@ -144,7 +149,7 @@ def _silhouette_metrics(img: PILImage.Image) -> Dict[str, Any]:
 def _dither_percent(img: PILImage.Image) -> float:
     """Share of opaque pixels touching a different, nearby-tone color."""
     w, h = img.size
-    px = img.load()
+    px = load_pixels(img)
     opaque = dithered = 0
     for y in range(h):
         for x in range(w):
@@ -152,16 +157,21 @@ def _dither_percent(img: PILImage.Image) -> float:
             if c[3] == 0:
                 continue
             opaque += 1
-            neighbours = [px[nx, ny] for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
-                          if 0 <= nx < w and 0 <= ny < h and px[nx, ny][3]]
-            if any(n[:3] != c[:3] and color_distance(c[:3], n[:3]) < DITHER_DISTANCE
-                   for n in neighbours):
+            neighbours = [
+                px[nx, ny]
+                for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+                if 0 <= nx < w and 0 <= ny < h and px[nx, ny][3]
+            ]
+            if any(
+                n[:3] != c[:3] and color_distance(c[:3], n[:3]) < DITHER_DISTANCE
+                for n in neighbours
+            ):
                 dithered += 1
     return round(100.0 * dithered / opaque, 1) if opaque else 0.0
 
 
-def _tips(report: Dict[str, Any]) -> List[str]:
-    tips: List[str] = []
+def _tips(report: dict[str, Any]) -> list[str]:
+    tips: list[str] = []
     ramp = report["ramp"]
     hue = report["hue"]
     outline = report["outline"]
@@ -208,15 +218,15 @@ def _tips(report: Dict[str, Any]) -> List[str]:
     return tips
 
 
-def style_report(img: PILImage.Image, max_colors: int = 16) -> Dict[str, Any]:
+def style_report(img: PILImage.Image, max_colors: int = 16) -> dict[str, Any]:
     """Measure a canvas without changing it.
 
     Returns palette counts, ramp luma spread, value-band pixel shares, hue-shift
     consistency, silhouette stats, outline coverage, dither share, and tips.
     """
     w, h = img.size
-    px = img.load()
-    counts: Dict[Tuple[int, int, int], int] = {}
+    px = load_pixels(img)
+    counts: dict[tuple[int, int, int], int] = {}
     for y in range(h):
         for x in range(w):
             c = px[x, y]
@@ -228,7 +238,7 @@ def style_report(img: PILImage.Image, max_colors: int = 16) -> Dict[str, Any]:
     lumas = palette.pop("_lumas")
     ramp = palette["ramp"]
     coverage, edge = outline_stats(img)
-    report: Dict[str, Any] = {
+    report: dict[str, Any] = {
         **palette,
         "budget": max_colors,
         "value": _value_metrics(counts, lumas, ramp["luma_range"]),

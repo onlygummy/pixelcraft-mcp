@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import List, Optional
+from enum import StrEnum
 
 from PIL import Image as PILImage
 from pydantic import BaseModel, ConfigDict, Field
@@ -21,7 +20,9 @@ from pixelcraft_mcp.schemas.base import (
 class CreateCanvasInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    path: str = Field(..., description="Where to save the new canvas; must end in .png. Prefer absolute paths.")
+    path: str = Field(
+        ..., description="Where to save the new canvas; must end in .png. Prefer absolute paths."
+    )
     width: int = Field(..., ge=1, le=MAX_DIM, description=f"Canvas width in pixels (1-{MAX_DIM})")
     height: int = Field(..., ge=1, le=MAX_DIM, description=f"Canvas height in pixels (1-{MAX_DIM})")
     background: str = Field(
@@ -29,12 +30,16 @@ class CreateCanvasInput(BaseModel):
         description="Background color: hex ('#1a1c2c'), CSS name ('white'), or 'transparent'",
     )
     overwrite: bool = Field(default=False, description="Replace the file if it already exists")
-    preview: bool = Field(default=False, description="If true, also return a rendered image of the new canvas")
+    preview: bool = Field(
+        default=False, description="If true, also return a rendered image of the new canvas"
+    )
 
 
 class DrawPixelsInput(CanvasOp):
-    pixels: List[PixelPoint] = Field(
-        ..., min_length=1, max_length=MAX_BATCH_PIXELS,
+    pixels: list[PixelPoint] = Field(
+        ...,
+        min_length=1,
+        max_length=MAX_BATCH_PIXELS,
         description=f"Points to set (1-{MAX_BATCH_PIXELS} per call)",
     )
     color: str = Field(
@@ -81,7 +86,7 @@ class ReplaceColorInput(CanvasOp):
     replace: str = Field(..., description="New color (hex, CSS name, or 'transparent')")
 
 
-class TransformOp(str, Enum):
+class TransformOp(StrEnum):
     FLIP_HORIZONTAL = "flip_horizontal"
     FLIP_VERTICAL = "flip_vertical"
     ROTATE_90_CW = "rotate_90_cw"
@@ -106,14 +111,16 @@ class ViewInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     path: str = Field(..., description="Canvas file path ending in .png")
-    scale: Optional[int] = Field(
-        default=None, ge=1, le=64,
+    scale: int | None = Field(
+        default=None,
+        ge=1,
+        le=64,
         description="Nearest-neighbor display scale; omit to auto-fit to ~512px",
     )
     grid: bool = Field(
         default=False,
         description="Overlay pixel gridlines with coordinate labels every 8px — "
-                    "use when planning precise pixel placement",
+        "use when planning precise pixel placement",
     )
 
 
@@ -122,7 +129,9 @@ class InfoInput(BaseModel):
 
     path: str = Field(..., description="Canvas file path ending in .png")
     top_n: int = Field(
-        default=8, ge=1, le=PALETTE_TOP_N,
+        default=8,
+        ge=1,
+        le=PALETTE_TOP_N,
         description=f"How many of the most-used colors to list (1-{PALETTE_TOP_N})",
     )
 
@@ -140,7 +149,7 @@ class CreateCanvasResult(CanvasResult):
 
 class DrawPixelsResult(PreviewCanvasResult):
     pixels_drawn: int
-    skipped_out_of_bounds: Optional[int] = None
+    skipped_out_of_bounds: int | None = None
 
 
 class DrawLineResult(PreviewCanvasResult):
@@ -194,4 +203,4 @@ class CanvasInfoResult(CanvasResult):
     height: int
     unique_colors: int
     has_transparency: bool
-    top_colors: List[ColorCount]
+    top_colors: list[ColorCount]
