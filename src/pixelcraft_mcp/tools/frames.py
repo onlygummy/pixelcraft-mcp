@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from fastmcp.utilities.types import Image
@@ -11,6 +12,8 @@ from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.schemas import (
     ApplyPaletteInput,
     ApplyPaletteResult,
+    CheckLoopInput,
+    CheckLoopResult,
     CopyRegionInput,
     CopyRegionResult,
     DuplicateCanvasInput,
@@ -42,6 +45,7 @@ from pixelcraft_mcp.preview import (
     result,
     text_result,
 )
+from pixelcraft_mcp.core import motion
 from pixelcraft_mcp.core.color import color_hex, outline_color, parse_color
 
 
@@ -392,3 +396,43 @@ async def view_frames(params: ViewFramesInput) -> ViewFramesResult:
     order = " | ".join(f"{i + 1}: {Path(fp).name}" for i, fp in enumerate(params.frame_paths))
     summary = f"{len(frames)} frames at {scale}x, {cols} per row — {order}"
     return image_result(payload, summary, Image(data=png_bytes(sheet), format="png"))
+
+
+@tool(
+    "check_loop",
+    CheckLoopInput,
+    title="Check Animation Loop",
+    read_only=True,
+    destructive=False,
+    tags={"animation", "inspection"},
+)
+async def check_loop(params: CheckLoopInput) -> CheckLoopResult:
+    """Measure a frame sequence as a loop: per-frame changed pixels, ground
+    shift, and whether the seam (last frame back to frame 0) reads as a jump.
+
+    Works on hand-drawn frames as well as render_motion output. The seam
+    verdict compares the last-to-first pixel change against the loop's own
+    frame-to-frame changes, so no threshold is needed: 'clean' means the seam
+    moves no more than a normal step, 'jump' means it moves more, 'duplicate'
+    means the last frame matches frame 0, and 'static' means every frame is
+    identical. Each entry in transitions gives changed_pixels, changed_percent,
+    ground_shift (lowest-pixel row change), and a seam flag for the wrap.
+    Returns JSON {"frames", "frame_size", "loop"}; plus a filmstrip image when
+    preview=true. On failure returns "Error: ...".
+    """
+    frames = load_frames(params.frame_paths)
+    labels = [Path(fp).name for fp in params.frame_paths]
+    payload: dict = {
+        "frames": len(frames),
+        "frame_size": f"{frames[0].width}x{frames[0].height}",
+        "loop": motion.loop_metrics(frames, labels),
+    }
+    if not params.preview:
+        return text_result(payload)
+    sheet, scale, _ = filmstrip(frames, params.columns)
+    payload["preview"] = f"{len(frames)} frames at {scale}x"
+    return image_result(
+        payload,
+        json.dumps(payload, indent=2),
+        Image(data=png_bytes(sheet), format="png"),
+    )

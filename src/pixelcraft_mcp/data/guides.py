@@ -103,7 +103,11 @@ Rules of thumb:
   5. HERO CONTRAST: the focal point gets the most saturated color and the
      biggest value jump; background colors are desaturated and lighter.
   6. Curated 16-color sets in palettes when speed matters more than a
-     custom look; apply_palette snaps stray colors afterward.""",
+     custom look; apply_palette snaps stray colors afterward.
+  7. MEASURE, DON'T GUESS: style_report reports palette budget, ramp luma
+     gaps, warm/cool hue shift, value-band shares, silhouette, outline and
+     dither numbers without touching the file; use it beside lint to compare
+     drafts and confirm a finish pass.""",
 
     "shading": """SHADING — form comes from VALUE placed with intent.
 
@@ -241,7 +245,10 @@ THE LOOP:
      Dots = joints: each must sit on the hip/shoulder/knee/elbow.
   5. render_motion motion='walk' (or 'run') -> frames.
   6. export_gif on the returned frame_paths. 100-125ms per frame reads
-     as walking; 60-80ms as running.
+     as walking; 60-80ms as running. render_motion returns a `loop` report;
+     for hand-drawn frames call check_loop: a 'jump' seam means the last frame
+     changes more than any normal step back to frame 0, 'duplicate' means the
+     last frame equals frame 0.
 
 HOW LIMBS MOVE:
   - Parts SWING about their pivot with the 'angle' channel (degrees; positive

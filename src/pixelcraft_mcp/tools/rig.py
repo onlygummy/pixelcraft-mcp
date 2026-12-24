@@ -20,6 +20,7 @@ from pixelcraft_mcp.schemas import (
 from pixelcraft_mcp.files import load_canvas, resolve_rig
 from pixelcraft_mcp.preview import auto_scale, filmstrip, image_result, png_bytes, text_result
 from pixelcraft_mcp import rig
+from pixelcraft_mcp.core.motion import loop_metrics
 
 
 @tool(
@@ -124,7 +125,7 @@ async def render_motion(params: RenderMotionInput) -> RenderMotionResult:
 
     Frames are written to out_dir as '<prefix>_f00.png', ... and returned in
     order. Returns JSON {"rig", "source", "motion", "frames", "out_dir",
-    "frame_paths"}; plus a filmstrip image when preview=true. On failure
+    "frame_paths", "loop"}; plus a filmstrip image when preview=true. On failure
     returns "Error: ...".
     """
     rig_p = resolve_rig(params.rig_path, must_exist=True)
@@ -181,6 +182,7 @@ async def render_motion(params: RenderMotionInput) -> RenderMotionResult:
         "ground_lock": ground,
         "out_dir": str(out_dir),
         "frame_paths": [str(p) for p in paths],
+        "loop": loop_metrics(images, [p.name for p in paths]),
         "next": "export_gif with these frame_paths (duration_ms 100-125 reads as walking speed)",
     }
     if missing:

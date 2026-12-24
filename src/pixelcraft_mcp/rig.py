@@ -23,6 +23,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from PIL import Image as PILImage
 from PIL import ImageDraw, ImageFont
 
+from pixelcraft_mcp.core.motion import lowest_opaque_row as _lowest_opaque_row
+
 MAX_PARTS = 32
 
 NUMERIC_CHANNELS = ("dx", "dy", "squash", "angle")
@@ -606,11 +608,6 @@ def compose_frame(
             img, left, top = _rotsprite(region, pose["pivot"], angle, pose["world"], rot_cache)
             _paste_clipped(frame, img, left, top)
     return frame
-
-
-def _lowest_opaque_row(img: PILImage.Image) -> Optional[int]:
-    bbox = img.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox()
-    return None if bbox is None else bbox[3]
 
 
 def render_cycle(

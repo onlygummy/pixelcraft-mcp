@@ -29,6 +29,8 @@ from pixelcraft_mcp.schemas import (
     ShadeRegionResult,
     SpaaInput,
     SpaaResult,
+    StyleReportInput,
+    StyleReportResult,
 )
 from pixelcraft_mcp.constants import MAX_DIM
 from pixelcraft_mcp.files import load_canvas
@@ -40,6 +42,7 @@ from pixelcraft_mcp.core.gradient import paint_gradient
 from pixelcraft_mcp.core.grid import ascii_view as render_ascii_grid
 from pixelcraft_mcp.core.grid import paint_grid as paint_ascii_grid
 from pixelcraft_mcp.core.lint import lint as lint_image
+from pixelcraft_mcp.core.metrics import style_report as measure_style
 from pixelcraft_mcp.core.shading import (
     _color_masks,
     _resolve_form_ramp,
@@ -445,3 +448,31 @@ async def lint(params: LintInput) -> LintResult:
         report["score_after"] = lint_image(img.copy(), params.max_colors)["score"]
     payload = {"canvas": str(p), **report}
     return result(payload, img, params, before)
+
+
+@tool(
+    "style_report",
+    StyleReportInput,
+    title="Style Metrics Report",
+    read_only=True,
+    destructive=False,
+    tags={"craft", "inspection"},
+)
+async def style_report(params: StyleReportInput) -> StyleReportResult:
+    """Measure how a finished canvas reads, without changing it — the style
+    counterpart to lint (which finds things to fix).
+
+    Reports: palette size against a budget, near-duplicate colors, pure
+    black/white/neon colors, the luma ramp (range and largest gap between
+    palette steps), value-band pixel shares (shadow/mid/highlight), how often
+    lighter palette steps are warmer (hue-shift consistency), silhouette stats
+    (opaque percent, bounding box, mirror symmetry), outline coverage, dither
+    use, and tips. Use it to compare drafts or confirm a finish pass, with
+    lint as the list of fixes. Returns JSON {"canvas", "colors", "budget",
+    "over_budget", "near_duplicate_pairs", "pure_colors", "ramp", "value",
+    "hue", "silhouette", "outline", "dither_percent", "tips"}. On failure
+    returns "Error: ...".
+    """
+    p, img, _ = load_canvas(params.path)
+    payload = {"canvas": str(p), **measure_style(img, params.max_colors)}
+    return text_result(payload)

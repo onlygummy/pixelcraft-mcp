@@ -1,6 +1,6 @@
 # Tools
 
-This page lists the 39 tools grouped by purpose and the conventions shared by
+This page lists the 41 tools grouped by purpose and the conventions shared by
 all tools.
 
 ## Craft (color, shading, knowledge)
@@ -20,6 +20,7 @@ all tools.
 | `apply_spaa` | Sub-pixel anti-aliasing; partial alpha on transparent backgrounds |
 | `batch` | Many drawing operations on one canvas in one call; the default way to draw |
 | `lint` | Score a piece for near-duplicate colors, stray specks, color budget, and a half-finished outline; fix the safe ones |
+| `style_report` | Measure style without changing the canvas: palette budget, near-duplicates, pure colors, luma ramp, value bands, hue shift, silhouette, outline coverage, dither share, tips |
 
 ## Drawing
 
@@ -48,11 +49,12 @@ all tools.
 | Tool | Purpose |
 | --- | --- |
 | `define_rig` | Name the jointed parts of a drawn sprite; a labeled preview flags art no part covers |
-| `render_motion` | Generate a whole loop from one rigged sprite |
+| `render_motion` | Generate a whole loop from one rigged sprite; returns a `loop` report for the rendered frames |
 | `motions` | Built-in cycles: walk, run, idle, bob, squash_land |
 | `duplicate_canvas` | Start the next frame from the current one |
 | `onion_view` | Current frame over faded ghosts of up to 3 earlier frames |
 | `view_frames` | Filmstrip contact sheet |
+| `check_loop` | Measure a frame loop: per-frame changed pixels, ground shift, and a seam verdict (clean, jump, duplicate, static); optional filmstrip |
 | `export_gif` | Looping GIF, per-frame durations, ping-pong |
 | `export_spritesheet` | Pack frames into a grid PNG |
 | `slice_spritesheet` | Split a sheet back into frame canvases |

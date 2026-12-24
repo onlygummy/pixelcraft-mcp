@@ -1,5 +1,11 @@
 # pixelcraft-mcp
 
+[![ci](https://github.com/onlygummy/pixelcraft-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/onlygummy/pixelcraft-mcp/actions/workflows/ci.yml)
+[![pypi](https://img.shields.io/pypi/v/pixelcraft-mcp.svg)](https://pypi.org/project/pixelcraft-mcp/)
+[![downloads](https://img.shields.io/pypi/dm/pixelcraft-mcp.svg)](https://pypi.org/project/pixelcraft-mcp/)
+[![license](https://img.shields.io/github/license/onlygummy/pixelcraft-mcp.svg)](LICENSE)
+[![python](https://img.shields.io/pypi/pyversions/pixelcraft-mcp.svg)](https://pypi.org/project/pixelcraft-mcp/)
+
 `pixelcraft-mcp` is a local MCP server for creating pixel art with an AI model.
 Canvases are ordinary PNG files on disk, edited with Pillow; one canvas pixel
 is one image pixel, and exports upscale with nearest-neighbor so pixels stay
@@ -62,7 +68,7 @@ A typical session:
 
 ## Docs
 
-- [Tools](docs/tools.md): all 39 tools by group, and shared conventions
+- [Tools](docs/tools.md): all 41 tools by group, and shared conventions
 - [Animation](docs/animation.md): rig one drawing and render a motion cycle
 - [Design](docs/design.md): why the server is built this way, and token cost
 - [Developing](docs/developing.md): run from source, test, and publish

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 from PIL import Image as PILImage
 from pixelcraft_mcp.core.color import _luma, color_distance, color_hex
 
@@ -22,6 +22,33 @@ def _has_partner(px, x: int, y: int, w: int, h: int, c) -> bool:
             if q[3] and q[:3] == c[:3]:
                 return True
     return False
+
+def outline_stats(img: PILImage.Image) -> Tuple[Optional[float], int]:
+    """Outline coverage of the silhouette edge: share of edge pixels darker
+    than the pixel just inside them (near 0 = no outline, near 1 = full;
+    in between is a half-finished outline), plus the edge pixel count."""
+    w, h = img.size
+    px = img.load()
+    edge = dark = 0
+    for y in range(h):
+        for x in range(w):
+            c = px[x, y]
+            if c[3] == 0:
+                continue
+            outward = [(dx, dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                       if not (0 <= x + dx < w and 0 <= y + dy < h) or px[x + dx, y + dy][3] == 0]
+            if not outward:
+                continue
+            dx, dy = outward[0]
+            ix, iy = x - dx, y - dy
+            if not (0 <= ix < w and 0 <= iy < h) or px[ix, iy][3] == 0:
+                continue
+            edge += 1
+            if _luma(c[:3]) < _luma(px[ix, iy][:3]) - 8:
+                dark += 1
+    coverage = round(dark / edge, 2) if edge else None
+    return coverage, edge
+
 
 def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> Dict[str, object]:
     """Find (and optionally fix) what makes a piece look inconsistent.
@@ -120,27 +147,9 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> Dict[s
             "anywhere else they blend unpredictably over backgrounds."
         )
 
-    # Outline coverage: how much of the silhouette edge is darker than the
-    # pixel just inside it. Near 0 = no outline, near 1 = full; in between is a
+    # Outline coverage: near 0 = no outline, near 1 = full; in between is a
     # half-finished outline, the most common inconsistency.
-    edge = dark = 0
-    for y in range(h):
-        for x in range(w):
-            c = px[x, y]
-            if c[3] == 0:
-                continue
-            outward = [(dx, dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
-                       if not (0 <= x + dx < w and 0 <= y + dy < h) or px[x + dx, y + dy][3] == 0]
-            if not outward:
-                continue
-            dx, dy = outward[0]
-            ix, iy = x - dx, y - dy
-            if not (0 <= ix < w and 0 <= iy < h) or px[ix, iy][3] == 0:
-                continue
-            edge += 1
-            if _luma(c[:3]) < _luma(px[ix, iy][:3]) - 8:
-                dark += 1
-    coverage = round(dark / edge, 2) if edge else None
+    coverage, edge = outline_stats(img)
     if coverage is not None and edge >= 24 and 0.35 <= coverage <= 0.8:
         issues.append(
             f"outline covers {int(coverage * 100)}% of the silhouette — commit: run "

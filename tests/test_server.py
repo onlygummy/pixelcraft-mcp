@@ -11,15 +11,15 @@ from pathlib import Path
 
 from fastmcp import Client
 from fastmcp.skills import SkillsClientExtension
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from pixelcraft_mcp.data.guides import GUIDES
 from pixelcraft_mcp.data.palettes import PALETTES
 from pixelcraft_mcp.server import mcp
 from pixelcraft_mcp.skills import SKILL_NAME
 
-EXPECTED_TOOL_COUNT = 39
-EXPECTED_OUTPUT_SCHEMA_TOOLS = 39
+EXPECTED_TOOL_COUNT = 41
+EXPECTED_OUTPUT_SCHEMA_TOOLS = 41
 CAPABILITY_TAGS = {
     "craft", "drawing", "canvas", "animation", "inspection", "export", "reference",
 }
@@ -99,7 +99,13 @@ class ToolSurfaceTest(unittest.TestCase):
             },
             "render_motion": {
                 "rig", "source", "motion", "frames", "frame_size", "ground_lock",
-                "out_dir", "frame_paths", "next", "unused_motion_parts", "preview",
+                "out_dir", "frame_paths", "loop", "next", "unused_motion_parts", "preview",
+            },
+            "check_loop": {"frames", "frame_size", "loop", "preview"},
+            "style_report": {
+                "canvas", "colors", "budget", "over_budget", "near_duplicate_pairs",
+                "pure_colors", "ramp", "value", "hue", "silhouette", "outline",
+                "dither_percent", "tips",
             },
             "palettes": {"palettes", "tip", "name", "colors", "notes"},
         }
@@ -123,6 +129,8 @@ class ToolSurfaceTest(unittest.TestCase):
         self.assertEqual(tags["batch"], {"craft", "drawing"})
         self.assertEqual(tags["create_canvas"], {"drawing", "canvas"})
         self.assertEqual(tags["export_gif"], {"export", "animation"})
+        self.assertEqual(tags["check_loop"], {"animation", "inspection"})
+        self.assertEqual(tags["style_report"], {"craft", "inspection"})
         self.assertEqual(tags["guide"], {"craft", "reference"})
         for name, value in tags.items():
             self.assertTrue(value, name)
@@ -274,6 +282,85 @@ class CraftToolsTest(unittest.TestCase):
 
         report = call("lint", {"path": str(self.canvas), "fix": True})
         self.assertIn("score", report.structured_content)
+
+        style = call("style_report", {"path": str(self.canvas)})
+        payload = json.loads(style.content[0].text)
+        self.assertEqual(payload["canvas"], str(self.canvas))
+        self.assertIn("tips", payload)
+        self.assertEqual(style.structured_content, payload)
+        self.assertFalse(style.is_error)
+
+
+class LoopCheckTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write_frames(self, xs):
+        paths = []
+        for i, x in enumerate(xs):
+            img = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
+            ImageDraw.Draw(img).rectangle([x, 0, x + 1, 1], fill=(200, 40, 40, 255))
+            path = self.dir / f"f{i:02d}.png"
+            img.save(path)
+            paths.append(str(path))
+        return paths
+
+    def test_check_loop_reports_clean_seam(self):
+        paths = self.write_frames([0, 1, 0, 1])
+        res = call("check_loop", {"frame_paths": paths})
+        payload = json.loads(res.content[0].text)
+        self.assertEqual(payload["frames"], 4)
+        self.assertEqual(payload["loop"]["seam"]["verdict"], "clean")
+        self.assertEqual(len(payload["loop"]["transitions"]), 4)
+        self.assertEqual(res.structured_content, payload)
+
+    def test_check_loop_reports_jump(self):
+        paths = self.write_frames([0, 1, 2])
+        res = call("check_loop", {"frame_paths": paths})
+        self.assertEqual(res.structured_content["loop"]["seam"]["verdict"], "jump")
+
+
+class RenderMotionTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.canvas = self.dir / "sprite.png"
+        self.rig = self.dir / "sprite_rig.json"
+        call("create_canvas", {"path": str(self.canvas), "width": 16, "height": 16})
+        call("draw_rect", {
+            "path": str(self.canvas), "x": 5, "y": 5, "width": 6, "height": 6,
+            "color": "crimson", "filled": True,
+        })
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_render_motion_reports_clean_loop(self):
+        defined = call("define_rig", {
+            "rig_path": str(self.rig),
+            "source": str(self.canvas),
+            "parts": [{"name": "body", "x": 5, "y": 5, "width": 6, "height": 6}],
+            "preview": False,
+        })
+        self.assertFalse(defined.is_error)
+        out_dir = self.dir / "frames"
+        res = call("render_motion", {
+            "rig_path": str(self.rig),
+            "motion": "bob",
+            "out_dir": str(out_dir),
+            "preview": False,
+        })
+        payload = json.loads(res.content[0].text)
+        self.assertFalse(res.is_error)
+        self.assertEqual(payload["motion"], "bob")
+        self.assertEqual(payload["frames"], 4)
+        self.assertEqual(payload["loop"]["seam"]["verdict"], "clean")
+        self.assertEqual(res.structured_content, payload)
+        self.assertEqual(len(list(out_dir.glob("frame_f*.png"))), 4)
 
 
 class ReferenceAndSkillTest(unittest.TestCase):
