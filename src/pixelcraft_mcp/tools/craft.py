@@ -1,0 +1,421 @@
+"""Craft tools: ramps, gradients, auto-shading, curves, SPAA, grids, mirroring, lint."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from PIL import ImageDraw
+
+from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.schemas import (
+    AsciiViewInput,
+    BuildRampInput,
+    DrawCurveInput,
+    DrawGradientInput,
+    DrawPolygonInput,
+    LintInput,
+    MirrorDirection,
+    MirrorInput,
+    PaintGridInput,
+    ShadeMode,
+    ShadeRegionInput,
+    SpaaInput,
+)
+from pixelcraft_mcp.constants import MAX_DIM
+from pixelcraft_mcp.files import load_canvas
+from pixelcraft_mcp.preview import result
+from pixelcraft_mcp.core.color import build_ramp, color_hex, parse_color
+from pixelcraft_mcp.core.curves import bezier_points
+from pixelcraft_mcp.core.gradient import paint_gradient
+from pixelcraft_mcp.core.grid import ascii_view, paint_grid
+from pixelcraft_mcp.core.lint import lint
+from pixelcraft_mcp.core.shading import (
+    _color_masks,
+    _resolve_form_ramp,
+    _resolve_ramp,
+    shade_bevel,
+    shade_cylinder,
+    shade_form,
+    shade_sphere,
+)
+from pixelcraft_mcp.core.spaa import apply_spaa
+
+
+@tool(
+    "build_ramp",
+    BuildRampInput,
+    title="Build Color Ramp",
+    read_only=True,
+    destructive=False,
+)
+async def build_ramp(params: BuildRampInput) -> str:
+    """Generate a professional dark->light shading ramp from one base color.
+
+    Applies standard pixel-art color theory automatically: shadows get darker,
+    more saturated, and hue-shift toward blue/violet; highlights get lighter,
+    desaturate, and shift toward warm yellow. Build one ramp per material
+    BEFORE drawing, then use only these colors. The base color sits at
+    base_index; colors below it are shadows, above it highlights. Returns JSON
+    {"ramp", "base_index", "base"}. On failure returns "Error: ...".
+    """
+    base = parse_color(params.color)
+    ramp, base_idx = build_ramp(base, params.steps, params.hue_shift_deg)
+    return json.dumps({
+        "ramp": [color_hex(c) for c in ramp],
+        "base_index": base_idx,
+        "base": color_hex(base),
+    }, indent=2)
+
+
+@tool("draw_gradient", DrawGradientInput, title="Draw Gradient", batch=True)
+async def draw_gradient(params: DrawGradientInput) -> Any:
+    """Fill a rectangular region with a quantized, optionally dithered gradient.
+
+    The go-to tool for skies, glows, water, and smooth shading over large
+    areas. Pass a ramp from build_ramp as `colors`. 'linear' flows along
+    angle_deg (90 = top-to-bottom sky); 'radial' spreads from a center point
+    (glows, vignettes). dither='bayer4' gives the smoothest banding-free look.
+    paint_over='opaque' shades existing art only; 'transparent' fills the
+    empty background behind art. Including 'transparent' in `colors` makes
+    that part of the gradient leave existing pixels untouched — end a radial
+    glow with it to fade out over the background. Returns JSON {"canvas",
+    "region", "kind", "pixels_painted"}; plus a rendered image when
+    preview=true. On failure returns "Error: ...".
+    """
+    p, img, before = load_canvas(params.path)
+    colors = [parse_color(c) for c in params.colors]
+    center = None
+    if params.center_x is not None or params.center_y is not None:
+        cx = params.center_x if params.center_x is not None else params.x + params.width // 2
+        cy = params.center_y if params.center_y is not None else params.y + params.height // 2
+        center = (float(cx), float(cy))
+    painted = paint_gradient(
+        img,
+        (params.x, params.y, params.width, params.height),
+        colors,
+        params.kind.value,
+        params.angle_deg,
+        center,
+        params.radius,
+        params.dither.value,
+        params.paint_over.value,
+        parse_color(params.target) if params.target else None,
+    )
+    if painted == 0:
+        raise ValueError(
+            "no pixels painted — the region is outside the canvas or the "
+            f"paint_over='{params.paint_over.value}' filter matched nothing."
+        )
+    img.save(p)
+    payload = {
+        "canvas": str(p),
+        "region": f"{params.width}x{params.height} at ({params.x},{params.y})",
+        "kind": params.kind.value,
+        "dither": params.dither.value,
+        "pixels_painted": painted,
+    }
+    return result(payload, img, params, before)
+
+
+@tool(
+    "shade_region",
+    ShadeRegionInput,
+    title="Auto-Shade Region",
+    idempotent=False,
+    batch=True,
+)
+async def shade_region(params: ShadeRegionInput) -> Any:
+    """Turn flat color regions into shaded 3D-looking forms in one call.
+
+    Draw flat colors first, then shade: 'form' for any organic silhouette
+    (creature bodies, foliage clumps, clouds, cloth — each lobe rounds on its
+    own), 'sphere' for round masses (fruit, heads, orbs), 'cylinder_upright'
+    for bottles/trunks/standing limbs, 'cylinder_side' for barrels/logs lying
+    down, 'bevel' for flat-faced things (armor plates, crates, stone blocks) —
+    bevel lightens bands near the lit edge and darkens near the far edge.
+
+    The form modes (form/sphere/cylinder) keep proportions fixed: the base
+    color always covers the largest share, shadows ~30%, highlights a small
+    accent — so every object in a piece is shaded in the same style. A
+    hue-shifted ramp is auto-built from each region's color (which stays the
+    base) unless you pass one. Keep `light` identical across all calls for one
+    artwork. Returns JSON {"canvas", "mode", "light",
+    "regions_shaded", "pixels_shaded"}; plus a rendered image when
+    preview=true. On failure returns "Error: ...".
+    """
+    p, img, before = load_canvas(params.path)
+    target = parse_color(params.target) if params.target else None
+    explicit_ramp = [parse_color(c) for c in params.ramp] if params.ramp else None
+    groups = _color_masks(img, target)
+    if not groups:
+        raise ValueError(
+            "nothing to shade — no opaque pixels"
+            + (f" of color {params.target}" if params.target else "")
+            + " on the canvas. Lay down flat colors first."
+        )
+    if target is None and len(groups) > 32:
+        raise ValueError(
+            f"{len(groups)} distinct colors on canvas — too many to shade "
+            "independently. Pass `target` to shade one color, or consolidate with "
+            "apply_palette first."
+        )
+    total = 0
+    for color, mask in groups:
+        light = params.light.value
+        if params.mode == ShadeMode.BEVEL:
+            ramp, base_idx = _resolve_ramp(color, explicit_ramp, params.levels)
+            total += shade_bevel(
+                img, mask, ramp, base_idx, light, params.levels, params.band_px
+            )
+            continue
+        ramp, base_idx = _resolve_form_ramp(color, explicit_ramp)
+        if params.mode == ShadeMode.FORM:
+            total += shade_form(img, mask, ramp, light, base_idx)
+        elif params.mode == ShadeMode.SPHERE:
+            total += shade_sphere(img, mask, ramp, light, base_idx)
+        else:
+            total += shade_cylinder(
+                img, mask, ramp, light, base_idx=base_idx,
+                upright=params.mode == ShadeMode.CYLINDER_UPRIGHT,
+            )
+    img.save(p)
+    payload = {
+        "canvas": str(p),
+        "mode": params.mode.value,
+        "light": params.light.value,
+        "regions_shaded": len(groups),
+        "pixels_shaded": total,
+    }
+    return result(payload, img, params, before)
+
+
+@tool("draw_polygon", DrawPolygonInput, title="Draw Polygon", batch=True)
+async def draw_polygon(params: DrawPolygonInput) -> Any:
+    """Draw a filled or outlined polygon from a list of vertices.
+
+    The cheapest way to block in an angular silhouette — mountains, a ship
+    hull, a sword blade, a roof, a leaf — describing the whole shape in a
+    handful of points instead of hundreds of pixels. The outline closes
+    automatically. Combine with draw_curve for shapes that mix straight
+    runs and organic bends. Returns JSON {"canvas", "vertices", "color",
+    "filled"}; plus a rendered image when preview=true. On failure returns
+    "Error: ...".
+    """
+    p, img, before = load_canvas(params.path)
+    color = parse_color(params.color)
+    draw = ImageDraw.Draw(img)
+    xy = [(pt.x, pt.y) for pt in params.points]
+    if params.filled:
+        draw.polygon(xy, fill=color)
+    else:
+        draw.polygon(xy, outline=color)
+    img.save(p)
+    payload = {
+        "canvas": str(p),
+        "vertices": len(xy),
+        "color": color_hex(color),
+        "filled": params.filled,
+    }
+    return result(payload, img, params, before)
+
+
+@tool("draw_curve", DrawCurveInput, title="Draw Bezier Curve", batch=True)
+async def draw_curve(params: DrawCurveInput) -> Any:
+    """Draw a smooth Bezier curve between two points.
+
+    The tool for organic contours that lines and ellipses can't make: a
+    dragon's neck, a torso's waist, hair, a hull's sheer, flame tongues, a
+    tail. The curve bows from (x0,y0) toward the control point and on to
+    (x1,y1); supply cx2/cy2 as well for an S-curve. Sampling is automatic and
+    gap-free, so one call replaces dozens of pixel placements. Returns JSON
+    {"canvas", "from", "to", "kind", "pixels_drawn"}; plus a rendered image
+    when preview=true. On failure returns "Error: ...".
+    """
+    p, img, before = load_canvas(params.path)
+    color = parse_color(params.color)
+    cubic = params.cx2 is not None and params.cy2 is not None
+    if (params.cx2 is None) != (params.cy2 is None):
+        raise ValueError("give both cx2 and cy2 for a cubic curve, or neither for a quadratic.")
+    pts = bezier_points(
+        (params.x0, params.y0),
+        (params.cx, params.cy),
+        (params.x1, params.y1),
+        (params.cx2, params.cy2) if cubic else None,
+    )
+    draw = ImageDraw.Draw(img)
+    if len(pts) == 1:
+        draw.point(pts[0], fill=color)
+    else:
+        draw.line(pts, fill=color, width=params.thickness, joint="curve")
+    img.save(p)
+    payload = {
+        "canvas": str(p),
+        "from": f"({params.x0},{params.y0})",
+        "to": f"({params.x1},{params.y1})",
+        "kind": "cubic" if cubic else "quadratic",
+        "pixels_drawn": len(pts),
+    }
+    return result(payload, img, params, before)
+
+
+@tool("apply_spaa", SpaaInput, title="Sub-Pixel Anti-Alias", idempotent=False, batch=True)
+async def apply_spaa(params: SpaaInput) -> Any:
+    """Soften diagonal staircase edges by placing intermediate pixels — the
+    hand-finishing pass that separates polished pixel art from blocky art.
+
+    Run it LAST, after outlining. It finds the elbow of each diagonal step and
+    fills it at partial strength, so curves and diagonals read smooth without
+    any blurring. On a transparent background it uses partial alpha rather
+    than blending into an assumed backdrop, so the sprite still anti-aliases
+    correctly over any background. Set interior=true to also smooth boundaries
+    between flat color regions inside the art (skip on sprites under ~32px).
+    Not idempotent — running it twice thickens the softening. Returns JSON
+    {"canvas", "edge_pixels", "interior_pixels", "strength"}; plus a rendered
+    image when preview=true. On failure returns "Error: ...".
+    """
+    p, img, before = load_canvas(params.path)
+    bg = parse_color(params.background) if params.background else None
+    edge_n, interior_n = apply_spaa(
+        img, params.strength, bg, params.edges, params.interior
+    )
+    if edge_n == 0 and interior_n == 0:
+        raise ValueError(
+            "no staircase corners found to anti-alias. The art may have no "
+            "diagonal edges yet, or `background` doesn't match the actual backdrop "
+            "color (omit it for transparent backgrounds)."
+        )
+    img.save(p)
+    payload = {
+        "canvas": str(p),
+        "edge_pixels": edge_n,
+        "interior_pixels": interior_n,
+        "strength": params.strength,
+    }
+    return result(payload, img, params, before)
+
+
+@tool("paint_grid", PaintGridInput, title="Paint ASCII Grid", batch=True)
+async def paint_grid(params: PaintGridInput) -> Any:
+    """Paint pixels from a text grid — the most reliable way to draw shapes.
+
+    Write the art as strings, one character per pixel, with a legend mapping
+    characters to colors. '.' and ' ' leave pixels untouched (so grids can
+    layer over existing art); map a character to 'transparent' to erase.
+    Example: rows=[".XX.", "XXXX"], legend={"X": "#b13e53"}, at (x, y).
+    Rows may be different lengths. Far better than draw_pixels for any
+    shape you can sketch as text — silhouettes, faces, patterns, texture.
+    Returns JSON {"canvas", "at", "pixels_drawn", "skipped_out_of_bounds"?};
+    plus a rendered image when preview=true. On failure returns "Error: ...".
+    """
+    p, img, before = load_canvas(params.path)
+    legend: dict[str, tuple[int, int, int, int]] = {}
+    for ch, color in params.legend.items():
+        if len(ch) != 1:
+            raise ValueError(
+                f"Legend key '{ch}' must be exactly one character."
+            )
+        legend[ch] = parse_color(color)
+    if max(len(r) for r in params.rows) > MAX_DIM:
+        raise ValueError(f"Rows longer than {MAX_DIM} characters are not allowed.")
+    painted, skipped = paint_grid(img, params.x, params.y, params.rows, legend)
+    if painted == 0:
+        raise ValueError(
+            f"nothing painted — all {skipped} grid cells fell outside the "
+            f"{img.width}x{img.height} canvas (grid placed at ({params.x},{params.y}))."
+            if skipped else
+            "Error: nothing painted — the grid contains only '.'/' ' skip characters."
+        )
+    img.save(p)
+    payload: dict[str, Any] = {
+        "canvas": str(p),
+        "at": f"({params.x},{params.y})",
+        "pixels_drawn": painted,
+    }
+    if skipped:
+        payload["skipped_out_of_bounds"] = skipped
+    return result(payload, img, params, before)
+
+
+@tool("ascii_view", AsciiViewInput, title="ASCII View", read_only=True, destructive=False)
+async def ascii_view(params: AsciiViewInput) -> str:
+    """Read the canvas as a character grid with exact coordinates — see every
+    pixel as text instead of an image.
+
+    Rows are labeled with y, columns with an x ruler, and each color gets a
+    legend character ('.' = transparent). Use it to verify precise placement,
+    find stray pixels, or inspect art when an image view is ambiguous. Capped
+    at 16384 pixels (128x128) per view — pass a region for larger canvases.
+    Returns the grid + legend as plain text. On failure returns "Error: ...".
+    """
+    _, img, _ = load_canvas(params.path)
+    w = params.width if params.width is not None else img.width - params.x
+    h = params.height if params.height is not None else img.height - params.y
+    if params.x + w > img.width or params.y + h > img.height or w < 1 or h < 1:
+        raise ValueError(
+            f"region {w}x{h} at ({params.x},{params.y}) exceeds the "
+            f"{img.width}x{img.height} canvas."
+        )
+    return ascii_view(img, (params.x, params.y, w, h))
+
+
+@tool("mirror_canvas", MirrorInput, title="Mirror Half", batch=True)
+async def mirror_canvas(params: MirrorInput) -> Any:
+    """Copy one half of the canvas onto the other, mirrored — draw half a
+    symmetric subject (faces, characters, vehicles), then mirror it.
+
+    'left_to_right' reflects the left half onto the right, etc. By default the
+    mirror line is the canvas center (on odd sizes the center column/row stays
+    as-is); pass `axis` to reflect across a specific column/row instead. After
+    mirroring, break symmetry deliberately (weapon, lighting, pose). Returns
+    JSON {"canvas", "direction", "axis"}; plus a rendered image when
+    preview=true. On failure returns "Error: ...".
+    """
+    p, img, before = load_canvas(params.path)
+    horizontal = params.direction in (MirrorDirection.LEFT_TO_RIGHT, MirrorDirection.RIGHT_TO_LEFT)
+    extent = img.width if horizontal else img.height
+    axis2 = 2 * params.axis if params.axis is not None else extent - 1
+    px = img.load()
+    for y in range(img.height):
+        for x in range(img.width):
+            m = (axis2 - x, y) if horizontal else (x, axis2 - y)
+            if not (0 <= m[0] < img.width and 0 <= m[1] < img.height):
+                continue
+            pos, mpos = (x, m[0]) if horizontal else (y, m[1])
+            if params.direction in (MirrorDirection.LEFT_TO_RIGHT, MirrorDirection.TOP_TO_BOTTOM):
+                if pos < mpos:
+                    px[m] = px[x, y]
+            else:
+                if pos > mpos:
+                    px[m] = px[x, y]
+    img.save(p)
+    payload = {
+        "canvas": str(p),
+        "direction": params.direction.value,
+        "axis": params.axis if params.axis is not None else (extent - 1) / 2,
+    }
+    return result(payload, img, params, before)
+
+
+@tool("lint", LintInput, title="Lint Pixel Art", batch=True)
+async def lint(params: LintInput) -> Any:
+    """Check a finished piece for the problems that make pixel art look
+    inconsistent, with coordinates — and fix the safe ones with fix=true.
+
+    Finds: near-duplicate colors (two shades nobody can tell apart, splitting
+    one material into noise), stray pixels (lone low-contrast specks), colors
+    over budget, stray semi-transparency, and a half-finished outline. Run it
+    as the last step of every piece, after outline_sprite and
+    apply_spaa; aim for score >= 90.
+
+    Returns JSON {"canvas", "score", "colors", "near_duplicates", "strays",
+    "outline_coverage", "issues", "fixed"?, "score_after"?}; plus a rendered
+    image when preview=true. On failure returns "Error: ...".
+    """
+    p, img, before = load_canvas(params.path)
+    report = lint(img, params.max_colors, params.fix)
+    if params.fix:
+        img.save(p)
+        report["score_after"] = lint(img.copy(), params.max_colors)["score"]
+    payload = {"canvas": str(p), **report}
+    return result(payload, img, params, before)

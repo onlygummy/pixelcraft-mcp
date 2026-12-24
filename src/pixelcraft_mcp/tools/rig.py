@@ -1,0 +1,201 @@
+"""Rigging and motion tools: define parts, render a cycle, inspect built-in motions."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from fastmcp.utilities.types import Image
+
+from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.schemas import DefineRigInput, MotionsInput, RenderMotionInput
+from pixelcraft_mcp.files import load_canvas, resolve_rig
+from pixelcraft_mcp.preview import auto_scale, filmstrip, png_bytes
+from pixelcraft_mcp import rig
+
+
+@tool("define_rig", DefineRigInput, title="Define Sprite Rig", destructive=False)
+async def define_rig(params: DefineRigInput) -> Any:
+    """Name the movable parts of a drawn sprite so it can be animated without
+    redrawing it.
+
+    A rig is a list of boxes over ONE finished sprite — draw the character
+    first, then carve it into head/torso/limb segments. Each part swings about
+    its pivot (a joint, default top-center), and a part with a `parent` rides
+    that parent: a shin hangs from its thigh, a forearm from its upper arm.
+    render_motion then poses those parts to build every frame, so an
+    8-frame walk costs one drawing instead of eight.
+
+    Three things decide whether a rig works, and all show up in the preview:
+    parts must together cover every drawn pixel (uncovered art is flagged
+    magenta and silently disappears from rendered frames); joints (dots) must
+    sit on the hip/shoulder/knee/elbow; and overlapping boxes must be ordered
+    with `z` so a swinging limb never tears a hole — give the torso a box that
+    runs over the hips and shoulders. Read guide topic='animation' first.
+
+    Returns JSON {"rig", "source", "parts", "uncovered_pixels"}; plus the
+    labelled preview image when preview=true. On failure returns "Error: ...".
+    """
+    dest = resolve_rig(params.rig_path, must_exist=False)
+    if dest.exists() and not params.overwrite:
+        raise ValueError(f"'{dest}' already exists. Pass overwrite=true to replace it.")
+    src_p, src, _ = load_canvas(params.source)
+
+    data: dict[str, Any] = {
+        "source": str(src_p),
+        "width": src.width,
+        "height": src.height,
+        "frame_width": params.frame_width,
+        "frame_height": params.frame_height,
+        "notes": params.notes,
+        "parts": [p.model_dump(mode="json") for p in params.parts],
+    }
+    normalized = rig.normalize_rig(data, source_size=src.size)
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps(normalized, indent=2))
+
+    fw, fh = rig.frame_size(normalized, src)
+    payload: dict[str, Any] = {
+        "rig": str(dest),
+        "source": str(src_p),
+        "frame_size": f"{fw}x{fh}",
+        "parts": [
+            f"{p['name']} {p['width']}x{p['height']} from ({p['x']},{p['y']}) z{p['z']}"
+            + (f" -> ({p['at_x']},{p['at_y']})"
+               if (p["at_x"], p["at_y"]) != (p["x"], p["y"]) else "")
+            + (f" hangs from {p['parent']}" if "parent" in p else "")
+            for p in sorted(normalized["parts"], key=lambda q: q["z"])
+        ],
+    }
+    if not params.preview:
+        return json.dumps(payload, indent=2)
+
+    scale = params.scale or auto_scale(src)
+    image, uncovered = rig.rig_preview(src, normalized, scale)
+    payload["uncovered_pixels"] = uncovered
+    if uncovered:
+        payload["warning"] = (
+            f"{uncovered} drawn pixel(s) sit outside every part box (magenta in the "
+            "preview) and will vanish from rendered frames. Widen a box or add a part."
+        )
+    return [json.dumps(payload, indent=2), Image(data=png_bytes(image), format="png")]
+
+
+@tool("render_motion", RenderMotionInput, title="Render Motion Frames", destructive=False)
+async def render_motion(params: RenderMotionInput) -> Any:
+    """Generate a whole animation loop from one rigged sprite — the fast way
+    to animate.
+
+    Limbs swing about their joints and children follow their parents, so a
+    stride flows instead of sliding. Every frame is made of art you actually
+    drew: rotation is RotSprite (never a new color), offsets round to whole
+    pixels, and walk/run lock the lowest pixel to the floor so feet stay
+    planted and the body bob comes for free. Deterministic: the same rig
+    renders byte-identical frames, and the loop closes seamlessly.
+
+    Typical run: define_rig, then this with motion='walk', then
+    export_gif on the returned frame_paths. Start from a preset and
+    adjust with `custom` rather than authoring channels from scratch.
+
+    Frames are written to out_dir as '<prefix>_f00.png', ... and returned in
+    order. Returns JSON {"rig", "source", "motion", "frames", "out_dir",
+    "frame_paths"}; plus a filmstrip image when preview=true. On failure
+    returns "Error: ...".
+    """
+    rig_p = resolve_rig(params.rig_path, must_exist=True)
+    rig_data = rig.load_rig(rig_p)
+
+    source = params.source or rig_data.get("source")
+    if not source:
+        raise ValueError(
+            f"rig '{rig_p}' records no source canvas. "
+            "Pass source=<sprite.png> explicitly."
+        )
+    src_p, src, _ = load_canvas(source)
+    rig_data = rig.normalize_rig(rig_data, source_size=src.size)
+
+    motion = rig.resolve_motion(params.motion, params.custom)
+    motion_parts, label = motion["parts"], motion["label"]
+    count = params.frames or motion["frames"] or 8
+    ground = motion["ground"] if params.ground_lock is None else params.ground_lock
+
+    # Presets drive optional parts (shins, forearms) a simple rig lacks, so
+    # only flag parts the caller named, or a preset that matched nothing.
+    known = {p["name"] for p in rig_data["parts"]}
+    named = params.custom or {}
+    if isinstance(named.get("parts"), dict):
+        named = named["parts"]
+    missing = sorted({n for n in named if n != "*"} - known)
+    driven = {n for n in motion_parts if n != "*"}
+    if driven and not driven & known:
+        missing = sorted(driven)
+
+    out_dir = Path(params.out_dir).expanduser()
+    paths = [out_dir / f"{params.prefix}_f{i:02d}.png" for i in range(count)]
+    if not params.overwrite:
+        clashes = [p.name for p in paths if p.exists()]
+        if clashes:
+            raise ValueError(
+                f"{len(clashes)} frame file(s) already exist in '{out_dir}' "
+                f"(e.g. {clashes[0]}). Pass overwrite=true, or use a different prefix."
+            )
+
+    images = rig.render_cycle(src, rig_data, motion_parts, count,
+                              ground=ground, lift=motion["lift"])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for img, path in zip(images, paths):
+        img.save(path)
+
+    fw, fh = rig.frame_size(rig_data, src)
+    payload: dict[str, Any] = {
+        "rig": str(rig_p),
+        "source": str(src_p),
+        "motion": label,
+        "frames": count,
+        "frame_size": f"{fw}x{fh}",
+        "ground_lock": ground,
+        "out_dir": str(out_dir),
+        "frame_paths": [str(p) for p in paths],
+        "next": "export_gif with these frame_paths (duration_ms 100-125 reads as walking speed)",
+    }
+    if missing:
+        payload["unused_motion_parts"] = (
+            f"The motion drives {', '.join(missing)}, which this rig has no part for — "
+            f"those channels did nothing. Rig parts: {', '.join(sorted(known))}."
+        )
+    if not params.preview:
+        return json.dumps(payload, indent=2)
+    sheet, scale, _ = filmstrip(images, params.columns)
+    payload["preview"] = f"{count} frames at {scale}x"
+    return [json.dumps(payload, indent=2), Image(data=png_bytes(sheet), format="png")]
+
+
+@tool("motions", MotionsInput, title="Built-in Motions", read_only=True, destructive=False)
+async def motions(params: MotionsInput) -> str:
+    """Look up the built-in motion cycles instead of authoring keyframes by hand.
+
+    Without a name: lists every motion with its frame count and what it reads
+    as. With a name: returns the full channel data, ready to pass to
+    render_motion as `custom` and edit. Returns JSON. On failure returns
+    "Error: ...".
+    """
+    if params.name is None:
+        return json.dumps({
+            "motions": [
+                {"name": name, "frames": data["frames"], "notes": data["notes"],
+                 "drives": sorted(k for k in data["parts"] if k != "*") or ["* (all parts)"]}
+                for name, data in rig.MOTIONS.items()
+            ],
+            "part_names": list(rig.CONVENTIONAL_PARTS),
+            "tip": "Name your rig parts as above and the presets just work. Fetch one by "
+                   "name to get its channels, then pass an edited copy as `custom`.",
+        }, indent=2)
+    data = rig.MOTIONS.get(params.name.lower())
+    if data is None:
+        raise ValueError(
+            f"unknown motion '{params.name}'. "
+            f"Available: {', '.join(rig.MOTION_NAMES)}."
+        )
+    return json.dumps({"name": params.name.lower(), **data}, indent=2)

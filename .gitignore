@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+dist/
+*.egg-info/
+.DS_Store
+# Local OpenCode config (machine-specific MCP wiring), never committed.
+opencode.json
+# Decision records stay local and are never committed (docs/adr/ = local in AGENTS.md).
+docs/adr/

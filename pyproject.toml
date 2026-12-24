@@ -1,0 +1,27 @@
+[project]
+name = "pixelcraft-mcp"
+version = "0.0.1"
+description = "Local pixel art MCP server: create, draw, view, and export sprites, GIFs, and spritesheets with Pillow"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["pixel-art", "mcp", "model-context-protocol", "sprite", "animation"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Multimedia :: Graphics",
+    "Typing :: Typed",
+]
+dependencies = [
+    "fastmcp>=4.2.11,<5.0.0",
+    "pillow>=13.0.0,<14.0.0",
+    "pydantic>=2.14.4,<3.0.0",
+]
+
+[project.scripts]
+pixelcraft-mcp = "pixelcraft_mcp.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
