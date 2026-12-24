@@ -4,6 +4,7 @@ import unittest
 from PIL import Image, ImageDraw
 
 from pixelcraft_mcp import rig
+from pixelcraft_mcp.core.motion import loop_metrics
 
 RED, BLUE, DARK = (200, 40, 40, 255), (40, 60, 200, 255), (20, 20, 30, 255)
 
@@ -101,6 +102,12 @@ class MotionTest(unittest.TestCase):
     def test_angle_is_not_rounded(self):
         v = rig.evaluate_part({"a": {"angle": [[0, 0], [0.5, 10]]}}, "a", 0.1)
         self.assertNotEqual(v["angle"], round(v["angle"]))
+
+    def test_rendered_cycle_closes_cleanly(self):
+        src = limb_sheet()
+        frames = rig.render_cycle(src, limb_rig(), {"leg": {"angle": [[0, 20], [0.5, -20]]}}, 8)
+        report = loop_metrics(frames, [f"f{i:02d}.png" for i in range(8)])
+        self.assertEqual(report["seam"]["verdict"], "clean")
 
 
 if __name__ == "__main__":
