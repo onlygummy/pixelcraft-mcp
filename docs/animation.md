@@ -17,8 +17,11 @@ rigging tools.
 2. Call `define_rig` to name the jointed parts. For each part, set a
    pivot and optionally a `parent`. The tool returns a labeled preview that
    shows joints and flags art no part covers.
-3. Call `render_motion` with `motion='walk'` (or another motion).
-4. Call `export_gif` to write the looping GIF with per-frame durations.
+3. Call `render_motion` with `motion='walk'` (or another motion). The result
+   includes a `loop` report for the rendered frames.
+4. Check the loop. For hand-drawn frames, call `check_loop` with
+   `frame_paths` in playback order; pass `preview: true` to add a filmstrip.
+5. Call `export_gif` to write the looping GIF with per-frame durations.
    Ping-pong mode is available.
 
 ## What the parts mean
@@ -60,6 +63,25 @@ Loops close under two rules:
 
 - Layers that tile scroll exactly one tile period per loop.
 - Sprites that do not tile start and end off-frame.
+
+`render_motion` returns a `loop` report for the frames it rendered, and
+`check_loop` measures any same-size PNG sequence in playback order, including
+hand-drawn frames.
+
+- `seam`: verdict for the wrap from the last frame back to frame 0. `clean`
+  means the seam changes no more than the largest interior change; `jump`
+  means it changes more; `duplicate` means the last frame matches frame 0;
+  `static` means every frame is identical. Includes `changed_pixels`,
+  `median_interior`, `max_interior`, and `note`.
+- `transitions`: one entry per adjacent pair plus the seam, with
+  `from_frame`, `to_frame`, `changed_pixels`, `changed_percent`,
+  `ground_shift` (lowest opaque row change), and a `seam` flag on the wrap.
+- `duplicate_frames`: adjacent pairs with zero changed pixels.
+- `issues`: what to fix; on a clean seam, one entry saying `none` with the
+  reason.
+
+The verdict compares the seam against the loop's own interior changes, not a
+fixed pixel count, so it fits both a 16px sprite and a 128px scene.
 
 ## Next steps
 
