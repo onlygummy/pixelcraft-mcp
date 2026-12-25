@@ -12,7 +12,7 @@ from pixelcraft_mcp import rig
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.core.motion import loop_metrics
 from pixelcraft_mcp.exporting import write_gif, write_spritesheet
-from pixelcraft_mcp.files import load_canvas, resolve_canvas, resolve_rig
+from pixelcraft_mcp.files import check_output_path, load_canvas, resolve_canvas, resolve_rig
 from pixelcraft_mcp.preview import (
     ToolResult,
     auto_scale,
@@ -172,6 +172,7 @@ async def render_motion(params: RenderMotionInput) -> ToolResult:
         missing = sorted(driven)
 
     out_dir = Path(params.out_dir).expanduser()
+    check_output_path(out_dir)
     paths = [out_dir / f"{params.prefix}_f{i:02d}.png" for i in range(count)]
     if not params.overwrite:
         clashes = [p.name for p in paths if p.exists()]

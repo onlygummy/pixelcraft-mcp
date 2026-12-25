@@ -162,6 +162,7 @@ class ToolSurfaceTest(unittest.TestCase):
         instructions, info = server_session()
         self.assertIn("guide", instructions)
         self.assertIn("batch", instructions)
+        self.assertIn("underscores", instructions)
         self.assertEqual(info.name, "pixelcraft_mcp")
         self.assertIn("pixel art", info.description.lower())
         self.assertEqual(info.website_url, "https://github.com/onlygummy/pixelcraft-mcp")
@@ -262,6 +263,79 @@ class PreviewTest(unittest.TestCase):
     def test_create_canvas_omits_review_when_empty(self):
         res = call("create_canvas", {"path": str(self.canvas), "width": 8, "height": 8})
         self.assertNotIn("review", res.structured_content)
+
+    def test_create_canvas_rejects_spaces_in_name(self):
+        spaced = self.dir / "my gem.png"
+        res = call(
+            "create_canvas",
+            {"path": str(spaced), "width": 8, "height": 8},
+            raise_on_error=False,
+        )
+        self.assertTrue(res.is_error)
+        self.assertIn("contains whitespace", res.content[0].text)
+        self.assertFalse(spaced.exists())
+
+    def test_create_canvas_friendly_name_builds_master_filename(self):
+        res = call(
+            "create_canvas",
+            {"name": str(self.dir / "my gem"), "width": 16, "height": 16},
+        )
+        expected = self.dir / "my_gem_16x16.png"
+        self.assertEqual(res.structured_content["canvas"], str(expected))
+        self.assertTrue(expected.exists())
+
+        both = call(
+            "create_canvas",
+            {
+                "path": str(self.canvas),
+                "name": str(self.dir / "other"),
+                "width": 8,
+                "height": 8,
+            },
+            raise_on_error=False,
+        )
+        self.assertTrue(both.is_error)
+        self.assertIn("not both", both.content[0].text)
+
+    def test_export_png_name_and_source_derived_names(self):
+        master = self.dir / "test_gem_16x16.png"
+        call("create_canvas", {"name": str(self.dir / "test gem"), "width": 16, "height": 16})
+        self.assertTrue(master.exists())
+
+        named = call(
+            "export_png",
+            {"path": str(master), "name": str(self.dir / "my gem"), "scale": 4},
+        )
+        self.assertEqual(named.structured_content["exported"], str(self.dir / "my_gem@4x.png"))
+        self.assertTrue((self.dir / "my_gem@4x.png").exists())
+
+        derived = call("export_png", {"path": str(master), "scale": 8})
+        self.assertEqual(derived.structured_content["exported"], str(self.dir / "test_gem@8x.png"))
+        self.assertTrue((self.dir / "test_gem@8x.png").exists())
+
+        both = call(
+            "export_png",
+            {
+                "path": str(master),
+                "out_path": str(self.dir / "exact.png"),
+                "name": "gem",
+            },
+            raise_on_error=False,
+        )
+        self.assertTrue(both.is_error)
+        self.assertIn("not both", both.content[0].text)
+
+    def test_export_rejects_spaces_in_output_or_new_folder_name(self):
+        call("create_canvas", {"path": str(self.canvas), "width": 8, "height": 8})
+        for out in (self.dir / "gem out.png", self.dir / "my exports" / "gem.png"):
+            res = call(
+                "export_png",
+                {"path": str(self.canvas), "out_path": str(out)},
+                raise_on_error=False,
+            )
+            self.assertTrue(res.is_error, out)
+            self.assertIn("contains whitespace", res.content[0].text)
+            self.assertFalse(out.exists())
 
     def test_missing_canvas_returns_error_text(self):
         res = call(
@@ -384,6 +458,34 @@ class BatchAndExportTest(unittest.TestCase):
         self.assertTrue(res.is_error)
         self.assertIn("No canvas at", res.content[0].text)
 
+    def test_gif_and_spritesheet_name_builds_filenames(self):
+        frame2 = self.dir / "frame2.png"
+        call("create_canvas", {"path": str(frame2), "width": 8, "height": 8})
+        call(
+            "draw_rect",
+            {
+                "path": str(self.canvas),
+                "x": 0,
+                "y": 0,
+                "width": 2,
+                "height": 2,
+                "color": "#ff0000",
+            },
+        )
+        frames = [str(self.canvas), str(frame2)]
+        gif = call("export_gif", {"frame_paths": frames, "name": str(self.dir / "walk cycle")})
+        self.assertEqual(gif.structured_content["exported"], str(self.dir / "walk_cycle@1x.gif"))
+        self.assertTrue((self.dir / "walk_cycle@1x.gif").exists())
+
+        sheet = call(
+            "export_spritesheet",
+            {"frame_paths": frames, "name": str(self.dir / "walk cycle")},
+        )
+        self.assertEqual(
+            sheet.structured_content["exported"], str(self.dir / "walk_cycle_sheet.png")
+        )
+        self.assertTrue((self.dir / "walk_cycle_sheet.png").exists())
+
     def test_export_png_upscales_nearest(self):
         out = self.dir / "sprite@4x.png"
         call(
@@ -480,6 +582,32 @@ class CraftToolsTest(unittest.TestCase):
         with Image.open(out) as img:
             self.assertEqual(img.size, (64, 64))
 
+    def test_finish_piece_export_name_builds_scaled_filename(self):
+        call(
+            "paint_grid",
+            {
+                "path": str(self.canvas),
+                "x": 2,
+                "y": 2,
+                "rows": ["XX", "X."],
+                "legend": {"X": "#c22e2e"},
+            },
+        )
+        res = call(
+            "finish_piece",
+            {
+                "path": str(self.canvas),
+                "outline": "solid",
+                "lint_fix": True,
+                "export_name": str(self.dir / "my gem"),
+                "export_scale": 4,
+            },
+        )
+        payload = json.loads(res.content[0].text)
+        self.assertIn("export", payload["applied"])
+        self.assertEqual(payload["exported"], str(self.dir / "my_gem@4x.png"))
+        self.assertTrue((self.dir / "my_gem@4x.png").exists())
+
     def test_finish_piece_can_run_inside_batch(self):
         res = call(
             "batch",
@@ -570,6 +698,36 @@ class RenderMotionTest(unittest.TestCase):
             },
         )
         self.assertFalse(defined.is_error)
+
+    def test_rig_and_out_dir_reject_spaces(self):
+        res = call(
+            "define_rig",
+            {
+                "rig_path": str(self.dir / "sprite rig.json"),
+                "source": str(self.canvas),
+                "parts": [{"name": "body", "x": 5, "y": 5, "width": 6, "height": 6}],
+                "preview": False,
+            },
+            raise_on_error=False,
+        )
+        self.assertTrue(res.is_error)
+        self.assertIn("contains whitespace", res.content[0].text)
+
+        self.define_body_rig()
+        spaced_dir = self.dir / "my frames"
+        res = call(
+            "render_motion",
+            {
+                "rig_path": str(self.rig),
+                "motion": "bob",
+                "out_dir": str(spaced_dir),
+                "preview": False,
+            },
+            raise_on_error=False,
+        )
+        self.assertTrue(res.is_error)
+        self.assertIn("contains whitespace", res.content[0].text)
+        self.assertFalse(spaced_dir.exists())
 
     def test_render_motion_reports_clean_loop(self):
         self.define_body_rig()

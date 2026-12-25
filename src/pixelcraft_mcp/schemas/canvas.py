@@ -21,8 +21,15 @@ from pixelcraft_mcp.schemas.base import (
 class CreateCanvasInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    path: str = Field(
-        ..., description="Where to save the new canvas; must end in .png. Prefer absolute paths."
+    path: str | None = Field(
+        default=None,
+        description="Exact output path ending in .png (prefer absolute paths). Pass either "
+        "path or name; names cannot contain spaces.",
+    )
+    name: str | None = Field(
+        default=None,
+        description="Friendly base name instead of path: spaces become '_' and the canvas size "
+        "is appended, e.g. 'my hero' at 32x32 gives 'my_hero_32x32.png'. May include a folder.",
     )
     width: int = Field(..., ge=1, le=MAX_DIM, description=f"Canvas width in pixels (1-{MAX_DIM})")
     height: int = Field(..., ge=1, le=MAX_DIM, description=f"Canvas height in pixels (1-{MAX_DIM})")

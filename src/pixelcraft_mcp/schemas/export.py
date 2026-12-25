@@ -12,7 +12,16 @@ class ExportPngInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     path: str = Field(..., description="Source canvas path ending in .png")
-    out_path: str = Field(..., description="Destination path ending in .png")
+    out_path: str | None = Field(
+        default=None,
+        description="Exact destination path ending in .png. Pass either out_path or name; omit "
+        "both to derive '<name>@<scale>x.png' beside the source canvas.",
+    )
+    name: str | None = Field(
+        default=None,
+        description="Friendly base name for the export: spaces become '_' and '@<scale>x.png' "
+        "is appended, e.g. 'my gem' at scale 8 gives 'my_gem@8x.png'.",
+    )
     scale: int = Field(default=8, ge=1, le=MAX_SCALE, description="Nearest-neighbor upscale factor")
 
 
@@ -25,7 +34,16 @@ class ExportGifInput(BaseModel):
         max_length=MAX_FRAMES,
         description="Canvas PNGs to use as animation frames, in order. All must be the same size.",
     )
-    out_path: str = Field(..., description="Destination path ending in .gif")
+    out_path: str | None = Field(
+        default=None,
+        description="Exact destination path ending in .gif. Pass either out_path or name; omit "
+        "both to derive '<name>@<scale>x.gif' beside the first frame.",
+    )
+    name: str | None = Field(
+        default=None,
+        description="Friendly base name for the GIF: spaces become '_' and '@<scale>x.gif' is "
+        "appended, e.g. 'walk cycle' at scale 1 gives 'walk_cycle@1x.gif'.",
+    )
     duration_ms: int = Field(
         default=100, ge=20, le=5000, description="Time per frame in milliseconds"
     )
@@ -49,7 +67,16 @@ class ExportSpritesheetInput(BaseModel):
         max_length=MAX_FRAMES,
         description="Canvas PNGs to pack, in order. All must be the same size.",
     )
-    out_path: str = Field(..., description="Destination path ending in .png")
+    out_path: str | None = Field(
+        default=None,
+        description="Exact destination path ending in .png. Pass either out_path or name; omit "
+        "both to derive '<name>_sheet.png' beside the first frame.",
+    )
+    name: str | None = Field(
+        default=None,
+        description="Friendly base name for the sheet: spaces become '_' and '_sheet.png' is "
+        "appended, e.g. 'walk cycle' gives 'walk_cycle_sheet.png'.",
+    )
     columns: int | None = Field(
         default=None,
         ge=1,

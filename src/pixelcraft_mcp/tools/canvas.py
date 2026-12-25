@@ -9,7 +9,7 @@ from PIL import ImageDraw
 
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.core.color import color_hex, parse_color
-from pixelcraft_mcp.files import canvas_pixels, load_canvas, resolve_canvas
+from pixelcraft_mcp.files import canvas_pixels, load_canvas, resolve_output
 from pixelcraft_mcp.imageops import load_pixels
 from pixelcraft_mcp.preview import ToolResult, result
 from pixelcraft_mcp.schemas import (
@@ -49,12 +49,21 @@ async def create_canvas(params: CreateCanvasInput) -> ToolResult:
     The canvas is true-size (one canvas pixel = one image pixel); keep sprites
     small (e.g. 16x16, 32x32, 64x64) and upscale later with export_png.
     Parent directories are created automatically. Refuses to replace an
-    existing file unless overwrite=true.
+    existing file unless overwrite=true. Pass either path for an exact file or
+    name for a friendly base name: spaces become '_' and the size is appended,
+    e.g. name='my hero' at 32x32 gives 'my_hero_32x32.png'. Names never
+    contain spaces; use underscores and include the size.
 
     Returns: JSON {"canvas", "width", "height", "background"}; plus a rendered
     image of the canvas when preview=true. On failure returns "Error: ...".
     """
-    p = resolve_canvas(params.path, must_exist=False)
+    p = resolve_output(
+        params.path,
+        params.name,
+        source=None,
+        tag=f"_{params.width}x{params.height}",
+        ext=".png",
+    )
     if p.exists() and not params.overwrite:
         raise ValueError(
             f"'{p}' already exists. Pass overwrite=true to replace it, or choose a different path."

@@ -7,7 +7,7 @@ from pathlib import Path
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.constants import MAX_FRAMES
 from pixelcraft_mcp.exporting import write_gif, write_spritesheet
-from pixelcraft_mcp.files import load_canvas, load_frames, resolve_canvas
+from pixelcraft_mcp.files import check_output_path, load_canvas, load_frames, resolve_output
 from pixelcraft_mcp.preview import ToolResult, text_result, upscaled
 from pixelcraft_mcp.schemas import (
     ExportGifInput,
@@ -34,12 +34,22 @@ async def export_png(params: ExportPngInput) -> ToolResult:
     """Export a canvas as an upscaled PNG with crisp nearest-neighbor pixels.
 
     The source canvas is untouched; the export is written to out_path (parent
-    directories are created). Use scale 1 for game-ready true-size assets and
-    larger scales for display or sharing. Returns JSON {"source", "exported",
-    "scale", "width", "height"}. On failure returns "Error: ...".
+    directories are created). Pass either out_path for an exact file or name
+    for a friendly base name: spaces become '_' and '@<scale>x.png' is
+    appended, e.g. name='my gem' at scale 8 gives 'my_gem@8x.png'. Omit both
+    to derive the name from the source canvas: 'test_gem_16x16.png' at scale 8
+    becomes 'test_gem@8x.png' beside it. Use scale 1 for game-ready true-size
+    assets and larger scales for display or sharing. Returns JSON {"source",
+    "exported", "scale", "width", "height"}. On failure returns "Error: ...".
     """
-    _, img, _ = load_canvas(params.path)
-    out = resolve_canvas(params.out_path, must_exist=False)
+    src_p, img, _ = load_canvas(params.path)
+    out = resolve_output(
+        params.out_path,
+        params.name,
+        source=src_p,
+        tag=f"@{params.scale}x",
+        ext=".png",
+    )
     out.parent.mkdir(parents=True, exist_ok=True)
     scaled = upscaled(img, params.scale)
     scaled.save(out)
@@ -69,11 +79,21 @@ async def export_gif(params: ExportGifInput) -> ToolResult:
     durations_ms). ping_pong=true plays forward then backward for seamless
     bounce/idle loops. Transparency is preserved as GIF binary transparency
     (alpha <= 128 becomes transparent). Source canvases are untouched.
+    Pass either out_path for an exact file or name for a friendly base name:
+    spaces become '_' and '@<scale>x.gif' is appended; omit both to derive the
+    name from the first frame. Names never contain spaces: use underscores.
     Returns JSON {"exported", "frames", "frames_played", "scale", "width",
     "height"}. On failure returns "Error: ...".
     """
-    out = resolve_canvas(params.out_path, suffix=".gif", must_exist=False)
     frames = load_frames(params.frame_paths)
+    first = Path(params.frame_paths[0]).expanduser()
+    out = resolve_output(
+        params.out_path,
+        params.name,
+        source=first,
+        tag=f"@{params.scale}x",
+        ext=".gif",
+    )
     return text_result(
         write_gif(
             frames,
@@ -99,12 +119,22 @@ async def export_spritesheet(params: ExportSpritesheetInput) -> ToolResult:
 
     Frames are placed left-to-right, top-to-bottom, `columns` per row (all in
     one row if omitted), with no padding — ideal for game engines. Source
-    canvases are untouched. Returns JSON {"exported", "frames", "columns",
-    "rows", "frame_width", "frame_height", "width", "height"}. On failure
-    returns "Error: ...".
+    canvases are untouched. Pass either out_path for an exact file or name for
+    a friendly base name: spaces become '_' and '_sheet.png' is appended; omit
+    both to derive the name from the first frame. Names never contain spaces:
+    use underscores. Returns JSON {"exported", "frames", "columns", "rows",
+    "frame_width", "frame_height", "width", "height"}. On failure returns
+    "Error: ...".
     """
-    out = resolve_canvas(params.out_path, must_exist=False)
     frames = load_frames(params.frame_paths)
+    first = Path(params.frame_paths[0]).expanduser()
+    out = resolve_output(
+        params.out_path,
+        params.name,
+        source=first,
+        tag="_sheet",
+        ext=".png",
+    )
     return text_result(write_spritesheet(frames, out, columns=params.columns))
 
 
@@ -141,6 +171,7 @@ async def slice_spritesheet(params: SliceSpritesheetInput) -> ToolResult:
             "Check the frame size — it is probably smaller than the sheet's real tiles."
         )
     out_dir = Path(params.out_dir).expanduser()
+    check_output_path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[str] = []
     skipped = 0

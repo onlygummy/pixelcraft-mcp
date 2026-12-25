@@ -19,7 +19,7 @@ all tools.
 | `draw_curve` | Quadratic or cubic Bezier strokes: necks, tails, hair, flames |
 | `apply_spaa` | Sub-pixel anti-aliasing; partial alpha on transparent backgrounds |
 | `batch` | Many operations on one canvas in one call, from `create_canvas` through drawing and `export_png`; the default way to draw |
-| `finish_piece` | Close a piece in one call: optional palette snap, outline, safe lint fix, SPAA, and PNG export |
+| `finish_piece` | Close a piece in one call: optional palette snap, outline, safe lint fix, SPAA, and PNG export; `export_name` builds `<name>@<export_scale>x.png` |
 | `lint` | Score a piece for near-duplicate colors, stray specks, color budget, and a half-finished outline; fix the safe ones |
 | `style_report` | Measure style without changing the canvas: palette budget, near-duplicates, pure colors, luma ramp, value bands, hue shift, silhouette, outline coverage, dither share, tips |
 
@@ -27,7 +27,7 @@ all tools.
 
 | Tool | Purpose |
 | --- | --- |
-| `create_canvas` | New PNG up to 1024x1024, any background or transparent |
+| `create_canvas` | New PNG up to 1024x1024, any background or transparent; `name` builds `<name>_<width>x<height>.png` |
 | `draw_pixels` | Batch-set pixels, with per-point colors |
 | `draw_line`, `draw_rect`, `draw_ellipse` | Shape primitives, filled or outlined |
 | `flood_fill` | Paint-bucket fill of a contiguous region |
@@ -56,8 +56,8 @@ all tools.
 | `onion_view` | Current frame over faded ghosts of up to 3 earlier frames |
 | `view_frames` | Filmstrip contact sheet |
 | `check_loop` | Measure a frame loop: per-frame changed pixels, ground shift, and a seam verdict (clean, jump, duplicate, static); optional filmstrip |
-| `export_gif` | Looping GIF, per-frame durations, ping-pong |
-| `export_spritesheet` | Pack frames into a grid PNG |
+| `export_gif` | Looping GIF, per-frame durations, ping-pong; `name` builds `<name>@<scale>x.gif`, or the first frame derives the name |
+| `export_spritesheet` | Pack frames into a grid PNG; `name` builds `<name>_sheet.png`, or the first frame derives the name |
 | `slice_spritesheet` | Split a sheet back into frame canvases |
 
 ## Inspection and export
@@ -66,7 +66,7 @@ all tools.
 | --- | --- |
 | `view_canvas` | Render the canvas; `grid: true` adds labeled 8px coordinate gridlines |
 | `canvas_info` | Dimensions and palette report without rendering |
-| `export_png` | Nearest-neighbor upscaled PNG export |
+| `export_png` | Nearest-neighbor upscaled PNG export; `name` builds `<name>@<scale>x.png`, or the source canvas derives the name |
 
 ## Conventions
 
@@ -75,6 +75,25 @@ call, and `preview_diff: true` to return only the region that changed (roughly
 90% fewer image tokens while iterating; falls back to the full canvas when the
 change is large). Colors are hex (`#1a1c2c`, `#1a1c2cff`), CSS names
 (`crimson`), or `transparent`, which erases.
+
+File and directory names cannot contain spaces; use `_` instead. Name a master
+`<name>_<width>x<height>.png` (for example `test_gem_16x16.png`) and a scaled
+export `<name>@<scale>x.png` (for example `test_gem@8x.png`). Tools reject
+whitespace in the file name and in any new parent directory the call would
+create, with an `Error: ` explaining the rule. Existing ancestor directories
+outside the tool's control are not rejected.
+
+`create_canvas`, `export_png`, `export_gif`, `export_spritesheet`, and
+`finish_piece` can build the filename from a friendly base name: pass `name`
+(`export_name` on `finish_piece`) and spaces become `_` before the tag is
+appended. `create_canvas` adds `_<width>x<height>` (`name='my hero'` at 32x32
+gives `my_hero_32x32.png`), `export_png` and `export_gif` add `@<scale>x`
+(`my_hero@8x.png`, `my_hero@8x.gif`), `finish_piece` adds `@<export_scale>x`,
+and `export_spritesheet` adds `_sheet` (`my_hero_sheet.png`). Pass either a
+path or a name, not both; a name without a folder lands next to the source
+canvas or first frame. With neither, an export derives the name from the
+source canvas (`test_gem_16x16.png` at scale 8 gives `test_gem@8x.png` beside
+it) or the first frame.
 
 Mutating tools also include a compact `review` object in the result: the lint
 score, color count, issues, and any ready-to-run `suggest` operation that fixes

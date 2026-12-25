@@ -26,7 +26,7 @@ from pixelcraft_mcp.core.shading import (
     shade_sphere,
 )
 from pixelcraft_mcp.core.spaa import apply_spaa as apply_subpixel_aa
-from pixelcraft_mcp.files import load_canvas, resolve_canvas
+from pixelcraft_mcp.files import load_canvas, resolve_output
 from pixelcraft_mcp.imageops import load_pixels
 from pixelcraft_mcp.preview import ToolResult, result, text_result
 from pixelcraft_mcp.schemas import (
@@ -555,11 +555,16 @@ async def finish_piece(params: FinishPieceInput) -> ToolResult:
     Every step is opt-in except lint_fix; the response lists what ran in
     `applied`.
 
+    Export takes either export_path for an exact file or export_name for a
+    friendly base name: spaces become '_' and '@<export_scale>x.png' is
+    appended, e.g. export_name='my gem' at scale 8 gives 'my_gem@8x.png' next
+    to the canvas.
+
     Example: outline='selective', lint_fix=true, spaa=true,
-    export_path='sprite@8x.png'. Returns JSON {"canvas", "applied",
-    "exported"?, "review"?}; `review` is the compact lint summary of the
-    finished canvas unless review=false. Plus a rendered image when
-    preview=true. On failure returns "Error: ...".
+    export_name='my gem'. Returns JSON {"canvas", "applied", "exported"?,
+    "review"?}; `review` is the compact lint summary of the finished canvas
+    unless review=false. Plus a rendered image when preview=true. On failure
+    returns "Error: ...".
     """
     p, _, before = load_canvas(params.path)
     applied: list[str] = []
@@ -579,8 +584,14 @@ async def finish_piece(params: FinishPieceInput) -> ToolResult:
         await _run_op("apply_spaa", SpaaInput(path=str(p), strength=params.spaa_strength))
         applied.append("spaa")
     exported: str | None = None
-    if params.export_path is not None:
-        target = resolve_canvas(params.export_path, must_exist=False)
+    if params.export_path is not None or params.export_name is not None:
+        target = resolve_output(
+            params.export_path,
+            params.export_name,
+            source=p,
+            tag=f"@{params.export_scale}x",
+            ext=".png",
+        )
         await _run_op(
             "export_png",
             ExportPngInput(path=str(p), out_path=str(target), scale=params.export_scale),
