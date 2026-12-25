@@ -31,11 +31,14 @@ lint, and an on-demand technique guide (`guide`), also published as the
   </tr>
 </table>
 
-Both pieces were drawn with the server's tools and use the default work
-folder layout. `examples/knight_run/` holds `knight_sheet_112x48.png`, `knight_rig.json`,
-`knight_run@6x.gif`, `knight_run_sheet.png`, and `frames/knight_run_f00.png` through
-`knight_run_f09.png`. `examples/workroom_3d/` holds `workroom_master_96x96.png`,
-`workroom_3d_still@5x.png`, `workroom_3d_animation@5x.gif`, and `frames/frame_00.png` through `frame_07.png`.
+Both pieces were drawn with the server's tools and follow the default work folder layout. Example
+file names were chosen explicitly, so a master and its exports can use different base names
+(`knight_sheet_112x48.png` and `knight_run@6x.gif`, `workroom_master_96x96.png` and
+`workroom_3d_still@5x.png`). `examples/knight_run/` holds `knight_sheet_112x48.png`,
+`knight_rig.json`, `knight_run@6x.gif`, `knight_run_sheet.png`, and `frames/knight_run_f00.png`
+through `knight_run_f09.png`. `examples/workroom_3d/` holds `workroom_master_96x96.png`,
+`workroom_3d_still@5x.png`, `workroom_3d_animation@5x.gif`, and `frames/workroom_3d_f00.png`
+through `workroom_3d_f07.png`.
 
 ## What you need
 
@@ -54,18 +57,22 @@ Or add it to any MCP client config:
 
 ```json
 {
-  "mcpServers": {"pixelcraft": {"command": "uvx", "args": ["pixelcraft-mcp@latest"]}}
+  "mcpServers": {
+    "pixelcraft": {
+      "command": "uvx",
+      "args": ["pixelcraft-mcp@latest"]
+    }
+  }
 }
 ```
 
-The examples use `@latest`, which selects the newest release. To pin a
-release, name a version after `@`, for example `uvx pixelcraft-mcp@0.0.1`.
+The examples use `@latest`, which selects the newest release. To pin a release, name a version after `@`, for example `uvx pixelcraft-mcp@0.0.1`.
 
 ## Docs
 
 - [Tools](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/tools.md): all 42 tools by group, tool discovery (13 core tools listed, the rest found with `search_tools`), and shared conventions
 - [Animation](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/animation.md): rig one drawing and render a motion cycle
-- [Design](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/design.md): why the server is built this way, and token cost
+- [Design](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/design.md): why the server is built this way, work folder layout, and token cost
 - [Developing](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/developing.md): run from source, test, and publish
 
 ## MCP directories
