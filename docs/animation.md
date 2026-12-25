@@ -18,11 +18,13 @@ rigging tools.
    pivot and optionally a `parent`. The tool returns a labeled preview that
    shows joints and flags art no part covers.
 3. Call `render_motion` with `motion='walk'` (or another motion). The result
-   includes a `loop` report for the rendered frames.
+   includes a `loop` report for the rendered frames. Pass `export='gif'` or
+   `export='spritesheet'` to write the animation file in the same call;
+   `duration_ms`, `ping_pong`, `export_scale`, and `sheet_columns` tune it.
 4. Check the loop. For hand-drawn frames, call `check_loop` with
    `frame_paths` in playback order; pass `preview: true` to add a filmstrip.
-5. Call `export_gif` to write the looping GIF with per-frame durations.
-   Ping-pong mode is available.
+5. Call `export_gif` to write the looping GIF with per-frame durations when
+   frames were not exported from `render_motion`. Ping-pong mode is available.
 
 ## What the parts mean
 

@@ -9,6 +9,10 @@ from pixelcraft_mcp.imageops import Pixels, load_pixels
 
 NEAR_DUPLICATE = 14.0  # redmean distance under which two colors read as one
 STRAY_CONTRAST = 40.0  # an orphan pixel closer than this to its surroundings is noise
+# The issues entry lint returns when a piece has nothing to fix; callers that
+# only want real problems compare against it instead of parsing text.
+NO_ISSUES_NOTE = "none — palette is tight and edges are clean"
+
 _PARTNER_OFFSETS = [(dx, dy) for dy in range(-2, 3) for dx in range(-2, 3) if dx or dy] + [
     (4, 0),
     (-4, 0),
@@ -203,7 +207,7 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> dict[s
         "near_duplicates": len(dupes),
         "strays": len(strays),
         "outline_coverage": coverage,
-        "issues": issues or ["none — palette is tight and edges are clean"],
+        "issues": issues or [NO_ISSUES_NOTE],
     }
     if fix:
         report["fixed"] = fixed

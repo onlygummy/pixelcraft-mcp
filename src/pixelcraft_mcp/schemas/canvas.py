@@ -14,6 +14,7 @@ from pixelcraft_mcp.schemas.base import (
     PixelPoint,
     PreviewCanvasResult,
     ResultModel,
+    ReviewReport,
 )
 
 
@@ -32,6 +33,10 @@ class CreateCanvasInput(BaseModel):
     overwrite: bool = Field(default=False, description="Replace the file if it already exists")
     preview: bool = Field(
         default=False, description="If true, also return a rendered image of the new canvas"
+    )
+    review: bool = Field(
+        default=True,
+        description="Include a compact quality review in the result (empty canvases omit it)",
     )
 
 
@@ -145,6 +150,7 @@ class CreateCanvasResult(CanvasResult):
     width: int
     height: int
     background: str
+    review: ReviewReport | None = None
 
 
 class DrawPixelsResult(PreviewCanvasResult):

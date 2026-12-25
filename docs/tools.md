@@ -1,6 +1,6 @@
 # Tools
 
-This page lists the 41 tools grouped by purpose and the conventions shared by
+This page lists the 42 tools grouped by purpose and the conventions shared by
 all tools.
 
 ## Craft (color, shading, knowledge)
@@ -18,7 +18,8 @@ all tools.
 | `draw_polygon` | Angular silhouettes from vertices: hulls, roofs, blades, mountains |
 | `draw_curve` | Quadratic or cubic Bezier strokes: necks, tails, hair, flames |
 | `apply_spaa` | Sub-pixel anti-aliasing; partial alpha on transparent backgrounds |
-| `batch` | Many drawing operations on one canvas in one call; the default way to draw |
+| `batch` | Many operations on one canvas in one call, from `create_canvas` through drawing and `export_png`; the default way to draw |
+| `finish_piece` | Close a piece in one call: optional palette snap, outline, safe lint fix, SPAA, and PNG export |
 | `lint` | Score a piece for near-duplicate colors, stray specks, color budget, and a half-finished outline; fix the safe ones |
 | `style_report` | Measure style without changing the canvas: palette budget, near-duplicates, pure colors, luma ramp, value bands, hue shift, silhouette, outline coverage, dither share, tips |
 
@@ -49,7 +50,7 @@ all tools.
 | Tool | Purpose |
 | --- | --- |
 | `define_rig` | Name the jointed parts of a drawn sprite; a labeled preview flags art no part covers |
-| `render_motion` | Generate a whole loop from one rigged sprite; returns a `loop` report for the rendered frames |
+| `render_motion` | Generate a whole loop from one rigged sprite; returns a `loop` report for the rendered frames and can write the GIF or spritesheet in the same call |
 | `motions` | Built-in cycles: walk, run, idle, bob, squash_land |
 | `duplicate_canvas` | Start the next frame from the current one |
 | `onion_view` | Current frame over faded ghosts of up to 3 earlier frames |
@@ -74,6 +75,15 @@ call, and `preview_diff: true` to return only the region that changed (roughly
 90% fewer image tokens while iterating; falls back to the full canvas when the
 change is large). Colors are hex (`#1a1c2c`, `#1a1c2cff`), CSS names
 (`crimson`), or `transparent`, which erases.
+
+Mutating tools also include a compact `review` object in the result: the lint
+score, color count, issues, and any ready-to-run `suggest` operation that fixes
+them safely (for example `lint` with `fix: true` or `outline_sprite`). It saves
+a separate `lint` call after each edit and is omitted for an empty canvas or
+when `review: false` is passed. `batch` computes it once on the final canvas
+and can start from a missing file when its first operation is `create_canvas`,
+so a whole piece can be created, drawn, reviewed, finished, and exported in one
+or two calls.
 
 Every tool publishes an output schema. Data-returning tools have typed object
 schemas: they put the payload in `structuredContent` matching that schema, and

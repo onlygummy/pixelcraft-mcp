@@ -18,6 +18,7 @@ from PIL import Image as PILImage
 from PIL import ImageChops, ImageDraw, ImageFont
 
 from pixelcraft_mcp.constants import MAX_SCALE, VIEW_TARGET
+from pixelcraft_mcp.review import review_canvas
 
 
 def error_detail(exc: Exception) -> str:
@@ -157,13 +158,23 @@ def result(
     img: PILImage.Image,
     params: Any,
     before: PILImage.Image | None = None,
+    *,
+    review: bool = True,
 ) -> ToolResult:
     """Tool result envelope: JSON text, structured payload, optional preview image.
 
     `params` carries `preview` and `preview_diff`. With preview_diff and a
     `before` snapshot, only the changed region is rendered; a large or
     size-changing edit falls back to the whole canvas.
+
+    A compact quality review is attached when `review` is true and
+    `params.review` is not false; pass `review=False` when the payload already
+    reports on itself (the lint tool).
     """
+    if review and getattr(params, "review", True):
+        report = review_canvas(img, getattr(params, "max_colors", 16))
+        if report is not None:
+            payload = {**payload, "review": report}
     if params.preview and getattr(params, "preview_diff", False) and before is not None:
         diff = diff_view(img, before)
         if diff is not None:

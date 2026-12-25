@@ -40,6 +40,7 @@ from pixelcraft_mcp.schemas import (
     result=CreateCanvasResult,
     destructive=False,
     idempotent=False,
+    batch=True,
     tags={"drawing", "canvas"},
 )
 async def create_canvas(params: CreateCanvasInput) -> ToolResult:

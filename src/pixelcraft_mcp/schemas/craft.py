@@ -6,7 +6,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from pixelcraft_mcp.constants import MAX_DIM
+from pixelcraft_mcp.constants import MAX_DIM, MAX_SCALE
 from pixelcraft_mcp.schemas.base import (
     CanvasOp,
     CanvasResult,
@@ -14,6 +14,7 @@ from pixelcraft_mcp.schemas.base import (
     PreviewCanvasResult,
     ResultModel,
 )
+from pixelcraft_mcp.schemas.frames import OutlineMode
 
 
 class BuildRampInput(BaseModel):
@@ -276,6 +277,42 @@ class StyleReportInput(BaseModel):
     )
 
 
+class FinishPieceInput(CanvasOp):
+    palette: list[str] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=64,
+        description="Optional allowed colors (hex or CSS names); opaque pixels snap to the "
+        "nearest entry before the outline is drawn",
+    )
+    outline: OutlineMode | None = Field(
+        default=None,
+        description="Draw a 1px outline when set: 'solid' uses outline_color, 'selective' "
+        "derives a darker, cooler outline from the art it touches. Omit to keep the "
+        "current edge.",
+    )
+    outline_color: str = Field(default="#000000", description="Outline color for outline='solid'")
+    lint_fix: bool = Field(
+        default=True,
+        description="Merge near-duplicate colors and clean stray pixels before the AA pass",
+    )
+    spaa: bool = Field(
+        default=False,
+        description="Finish with sub-pixel anti-aliasing: soften silhouette staircase corners",
+    )
+    spaa_strength: float = Field(
+        default=0.5, ge=0.05, le=1.0, description="How strongly SPAA intermediate pixels read"
+    )
+    max_colors: int = Field(default=16, ge=2, le=256, description="Color budget for the lint pass")
+    export_path: str | None = Field(
+        default=None,
+        description="Optional exact destination .png for a crisp nearest-neighbor export.",
+    )
+    export_scale: int = Field(
+        default=8, ge=1, le=MAX_SCALE, description="Upscale factor for the export"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Result payloads
 # ---------------------------------------------------------------------------
@@ -354,6 +391,11 @@ class LintResult(PreviewCanvasResult):
     issues: list[str]
     fixed: dict[str, int] | None = None
     score_after: int | None = None
+
+
+class FinishPieceResult(PreviewCanvasResult):
+    applied: list[str]
+    exported: str | None = None
 
 
 class RampMetrics(ResultModel):

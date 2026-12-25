@@ -11,7 +11,8 @@ from fastmcp.utilities.types import Image
 from pixelcraft_mcp import rig
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.core.motion import loop_metrics
-from pixelcraft_mcp.files import load_canvas, resolve_rig
+from pixelcraft_mcp.exporting import write_gif, write_spritesheet
+from pixelcraft_mcp.files import load_canvas, resolve_canvas, resolve_rig
 from pixelcraft_mcp.preview import (
     ToolResult,
     auto_scale,
@@ -19,10 +20,12 @@ from pixelcraft_mcp.preview import (
     image_result,
     png_bytes,
     text_result,
+    upscaled,
 )
 from pixelcraft_mcp.schemas import (
     DefineRigInput,
     DefineRigResult,
+    MotionExportKind,
     MotionsInput,
     MotionsResult,
     RenderMotionInput,
@@ -131,14 +134,15 @@ async def render_motion(params: RenderMotionInput) -> ToolResult:
     planted and the body bob comes for free. Deterministic: the same rig
     renders byte-identical frames, and the loop closes seamlessly.
 
-    Typical run: define_rig, then this with motion='walk', then
-    export_gif on the returned frame_paths. Start from a preset and
-    adjust with `custom` rather than authoring channels from scratch.
+    Typical run: define_rig, then this with motion='walk' — pass export='gif'
+    or export='spritesheet' to also write the final animation file in the same
+    call. Start from a preset and adjust with `custom` rather than authoring
+    channels from scratch.
 
     Frames are written to out_dir as '<prefix>_f00.png', ... and returned in
     order. Returns JSON {"rig", "source", "motion", "frames", "out_dir",
-    "frame_paths", "loop"}; plus a filmstrip image when preview=true. On failure
-    returns "Error: ...".
+    "frame_paths", "loop"} plus "exported"/"export_kind" when export is set;
+    plus a filmstrip image when preview=true. On failure returns "Error: ...".
     """
     rig_p = resolve_rig(params.rig_path, must_exist=True)
     rig_data = rig.load_rig(rig_p)
@@ -184,6 +188,25 @@ async def render_motion(params: RenderMotionInput) -> ToolResult:
     for img, path in zip(images, paths, strict=True):
         img.save(path)
 
+    exported: str | None = None
+    export_kind: str | None = None
+    if params.export is not None:
+        suffix = ".gif" if params.export == MotionExportKind.GIF else ".png"
+        target = params.export_path or str(out_dir / f"{params.prefix}{suffix}")
+        out_file = resolve_canvas(target, suffix=suffix, must_exist=False)
+        if params.export == MotionExportKind.GIF:
+            write_gif(
+                images,
+                out_file,
+                duration_ms=params.duration_ms,
+                ping_pong=params.ping_pong,
+                scale=params.export_scale,
+            )
+        else:
+            sheet_frames = [upscaled(img, params.export_scale) for img in images]
+            write_spritesheet(sheet_frames, out_file, columns=params.sheet_columns)
+        exported, export_kind = str(out_file), params.export.value
+
     fw, fh = rig.frame_size(rig_data, src)
     payload: dict[str, Any] = {
         "rig": str(rig_p),
@@ -195,8 +218,16 @@ async def render_motion(params: RenderMotionInput) -> ToolResult:
         "out_dir": str(out_dir),
         "frame_paths": [str(p) for p in paths],
         "loop": loop_metrics(images, [p.name for p in paths]),
-        "next": "export_gif with these frame_paths (duration_ms 100-125 reads as walking speed)",
+        "next": (
+            f"{export_kind} exported to {exported}; check loop.issues, then share the result"
+            if exported is not None
+            else "export_gif with these frame_paths (duration_ms 100-125 reads as walking "
+            "speed), or pass export='gif' here to do it in one call"
+        ),
     }
+    if exported is not None:
+        payload["exported"] = exported
+        payload["export_kind"] = export_kind
     if missing:
         payload["unused_motion_parts"] = (
             f"The motion drives {', '.join(missing)}, which this rig has no part for — "
