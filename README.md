@@ -22,14 +22,20 @@ lint, and an on-demand technique guide (`guide`), also published as the
 
 <table>
   <tr>
-    <td><img src="https://raw.githubusercontent.com/onlygummy/pixelcraft-mcp/main/examples/amber_shrine@4x.png" width="420" alt="Amber Shrine, a torii gate on a mountain lake at golden hour with maple foliage, a stone lantern, and a stone path"></td>
-    <td><img src="https://raw.githubusercontent.com/onlygummy/pixelcraft-mcp/main/examples/kitsune_guardian@4x.png" width="210" alt="Kitsune Guardian, a white three-tailed fox spirit with a red bib, gold bell, and floating lantern"></td>
+    <td><img src="https://raw.githubusercontent.com/onlygummy/pixelcraft-mcp/main/examples/knight_run/knight_run@6x.gif" width="210" alt="Knight Run, a steel-blue armored knight with a red-orange plume running in a 10-frame loop"></td>
+    <td><img src="https://raw.githubusercontent.com/onlygummy/pixelcraft-mcp/main/examples/knight_run/knight_run_sheet.png" width="420" alt="Knight Run spritesheet, 10 frames of the steel-blue armored knight running in one row"></td>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/onlygummy/pixelcraft-mcp/main/examples/workroom_3d/workroom_3d_still@5x.png" width="210" alt="Workroom 3D, an isometric cutaway office with grey-blue walls, night windows, a wooden desk and monitor, blue chair, purple-red bookshelf, blue rug on a reddish floor, wall poster, and potted plant on a dark purple background"></td>
+    <td><img src="https://raw.githubusercontent.com/onlygummy/pixelcraft-mcp/main/examples/workroom_3d/workroom_3d_animation@5x.gif" width="210" alt="Workroom 3D animation, the same isometric cutaway office looping"></td>
   </tr>
 </table>
 
-Both pieces were drawn with the server's tools. The `@4x` files are nearest-neighbor
-exports of the masters in `examples/`: `amber_shrine_160x120.png` and
-`kitsune_guardian_64x64.png`.
+Both pieces were drawn with the server's tools and use the default work
+folder layout. `examples/knight_run/` holds `knight_sheet_112x48.png`, `knight_rig.json`,
+`knight_run@6x.gif`, `knight_run_sheet.png`, and `frames/knight_run_f00.png` through
+`knight_run_f09.png`. `examples/workroom_3d/` holds `workroom_master_96x96.png`,
+`workroom_3d_still@5x.png`, `workroom_3d_animation@5x.gif`, and `frames/frame_00.png` through `frame_07.png`.
 
 ## What you need
 
@@ -48,12 +54,7 @@ Or add it to any MCP client config:
 
 ```json
 {
-  "mcpServers": {
-    "pixelcraft": {
-      "command": "uvx",
-      "args": ["pixelcraft-mcp@latest"]
-    }
-  }
+  "mcpServers": {"pixelcraft": {"command": "uvx", "args": ["pixelcraft-mcp@latest"]}}
 }
 ```
 

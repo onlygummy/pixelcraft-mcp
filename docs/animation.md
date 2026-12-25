@@ -21,6 +21,12 @@ rigging tools.
    includes a `loop` report for the rendered frames. Pass `export='gif'` or
    `export='spritesheet'` to write the animation file in the same call;
    `duration_ms`, `ping_pong`, `export_scale`, and `sheet_columns` tune it.
+   When the user has not chosen where files go, pass
+   `out_dir=<work folder>/frames` and
+   `export_path=<work folder>/<name>@<scale>x.gif` (or `_sheet.png`) so frames
+   go in `frames/` and the animation file lands in the work folder root. If
+   frames already live in `frames/`, pass `name` or `out_path` in the root to
+   `export_gif` or `export_spritesheet`.
 4. Check the loop. For hand-drawn frames, call `check_loop` with
    `frame_paths` in playback order; pass `preview: true` to add a filmstrip.
 5. Call `export_gif` to write the looping GIF with per-frame durations when

@@ -307,13 +307,14 @@ class FinishPieceInput(CanvasOp):
     export_path: str | None = Field(
         default=None,
         description="Optional exact destination .png for a crisp nearest-neighbor export. "
-        "Pass either export_path or export_name.",
+        "Pass either export_path or export_name. In the default work folder the export sits "
+        "in the folder root beside the master canvas.",
     )
     export_name: str | None = Field(
         default=None,
         description="Friendly base name for the export instead of export_path: spaces become '_' "
         "and '@<export_scale>x.png' is appended, e.g. 'my gem' gives 'my_gem@8x.png'. Saved "
-        "next to the canvas unless the name includes a folder.",
+        "next to the canvas (the work folder root) unless the name includes a folder.",
     )
     export_scale: int = Field(
         default=8, ge=1, le=MAX_SCALE, description="Upscale factor for the export"

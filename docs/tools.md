@@ -99,29 +99,29 @@ FastMCP clients log a warning that the tool is not listed; calling it through
 ## Conventions
 
 Mutating tools accept `preview: true` to return a rendered image in the same
-call. `preview_diff: true` implies `preview: true` and returns only the region
-that changed (roughly 90% fewer image tokens while iterating; falls back to the
-full canvas when the change is large). Colors are hex (`#1a1c2c`, `#1a1c2cff`),
-CSS names (`crimson`), or `transparent`, which erases.
+call. `preview_diff: true` implies `preview: true` and returns only the changed
+region (roughly 90% fewer image tokens; falls back when the change is large).
+Colors are hex (`#1a1c2c`, `#1a1c2cff`), CSS names (`crimson`), or `transparent` to erase.
 
 File and directory names cannot contain spaces; use `_` instead. Name a master
 `<name>_<width>x<height>.png` (for example `test_gem_16x16.png`) and a scaled
 export `<name>@<scale>x.png` (for example `test_gem@8x.png`). Tools reject
-whitespace in the file name and in any new parent directory the call would
-create, with an `Error: ` explaining the rule. Existing ancestor directories
-outside the tool's control are not rejected.
+whitespace in the file name and in new parent directories the call would create,
+with an `Error: ` explaining the rule; existing ancestors are left alone. When
+the user has not chosen where files go, the default work folder keeps the
+master, scaled exports, spritesheet, and rig JSON in the root and frame PNGs in
+`frames/` beside the master (or `<name>_frames/` when pieces share a folder);
+explicit user paths and folders win. See [Design](design.md#work-folder-layout).
 
 `create_canvas`, `export_png`, `export_gif`, `export_spritesheet`, and
 `finish_piece` can build the filename from a friendly base name: pass `name`
 (`export_name` on `finish_piece`) and spaces become `_` before the tag is
-appended. `create_canvas` adds `_<width>x<height>` (`name='my hero'` at 32x32
-gives `my_hero_32x32.png`), `export_png` and `export_gif` add `@<scale>x`
-(`my_hero@8x.png`, `my_hero@8x.gif`), `finish_piece` adds `@<export_scale>x`,
-and `export_spritesheet` adds `_sheet` (`my_hero_sheet.png`). Pass either a
-path or a name, not both; a name without a folder lands next to the source
-canvas or first frame. With neither, an export derives the name from the
-source canvas (`test_gem_16x16.png` at scale 8 gives `test_gem@8x.png` beside
-it) or the first frame.
+appended. `create_canvas` adds `_<width>x<height>` (`my hero` at 32x32 gives
+`my_hero_32x32.png`), `export_png` and `export_gif` add `@<scale>x`,
+`finish_piece` adds `@<export_scale>x`, and `export_spritesheet` adds `_sheet`
+(`my_hero_sheet.png`). Pass either a path or a name, not both; a name without
+a folder lands next to the source canvas or first frame. With neither, exports
+derive the name from the source canvas or first frame.
 
 Mutating tools also include a compact `review` object in the result: the lint
 score, color count, issues, and any ready-to-run `suggest` operation that fixes

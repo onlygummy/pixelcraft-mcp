@@ -38,7 +38,11 @@ only the changed region. Colors are hex (#1a1c2c), CSS names (crimson), or
 transparent. File and folder names never contain spaces: use underscores and
 name masters '<name>_<width>x<height>.png', scaled exports '<name>@<scale>x.png'.
 Pass name= to create and export tools to build these names from a friendly base
-name (spaces become '_' and the size or scale suffix is appended).
+name (spaces become '_' and the size or scale suffix is appended). When the
+user has not chosen where files go, keep one work folder per piece: the master,
+scaled PNG/GIF exports, spritesheet, and rig JSON in the folder root, and frame
+PNGs in a 'frames' subfolder beside the master. If the user names any folder or
+path, follow it exactly.
 Tool failures return text starting with 'Error: '.
 """
 

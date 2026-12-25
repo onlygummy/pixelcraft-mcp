@@ -76,7 +76,11 @@ class RigPart(BaseModel):
 class DefineRigInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    rig_path: str = Field(..., description="Where to save the rig; must end in .json")
+    rig_path: str = Field(
+        ...,
+        description="Where to save the rig; must end in .json. In the default work folder, "
+        "save it as '<work folder>/<name>_rig.json' beside the master canvas.",
+    )
     source: str = Field(..., description="The drawn sprite this rig describes; a .png canvas path")
     parts: list[RigPart] = Field(
         ...,
@@ -121,7 +125,12 @@ class RenderMotionInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     rig_path: str = Field(..., description="Rig JSON describing the sprite's parts")
-    out_dir: str = Field(..., description="Directory to write frame PNGs into (created if missing)")
+    out_dir: str = Field(
+        ...,
+        description="Directory to write frame PNGs into (created if missing). When the user has "
+        "not chosen a location, use a 'frames' subfolder beside the master canvas (or "
+        "'<name>_frames' when one folder holds several pieces).",
+    )
     motion: str | None = Field(
         default=None,
         description=f"Built-in motion to play: {', '.join(rig.MOTION_NAMES)}. "
@@ -176,7 +185,9 @@ class RenderMotionInput(BaseModel):
     export_path: str | None = Field(
         default=None,
         description="Destination for the export; omit for '<out_dir>/<prefix>.gif' (or .png). "
-        "Must end in .gif for export='gif' and .png for export='spritesheet'.",
+        "Must end in .gif for export='gif' and .png for export='spritesheet'. When frames go in "
+        "the work folder's 'frames' subfolder, point export_path at the work folder root "
+        "(for example '<work folder>/<name>@<scale>x.gif') so the export stays out of 'frames'.",
     )
     duration_ms: int = Field(
         default=100,

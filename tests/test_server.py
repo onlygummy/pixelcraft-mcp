@@ -220,6 +220,7 @@ class ToolSurfaceTest(unittest.TestCase):
         self.assertIn("batch", instructions)
         self.assertIn("search_tools", instructions)
         self.assertIn("underscores", instructions)
+        self.assertIn("work folder", instructions)
         self.assertEqual(info.name, "pixelcraft_mcp")
         self.assertIn("pixel art", info.description.lower())
         self.assertEqual(info.website_url, "https://github.com/onlygummy/pixelcraft-mcp")

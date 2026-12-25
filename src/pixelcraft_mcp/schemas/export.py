@@ -15,7 +15,8 @@ class ExportPngInput(BaseModel):
     out_path: str | None = Field(
         default=None,
         description="Exact destination path ending in .png. Pass either out_path or name; omit "
-        "both to derive '<name>@<scale>x.png' beside the source canvas.",
+        "both to derive '<name>@<scale>x.png' beside the source canvas (the work folder root "
+        "in the default layout).",
     )
     name: str | None = Field(
         default=None,
@@ -37,7 +38,9 @@ class ExportGifInput(BaseModel):
     out_path: str | None = Field(
         default=None,
         description="Exact destination path ending in .gif. Pass either out_path or name; omit "
-        "both to derive '<name>@<scale>x.gif' beside the first frame.",
+        "both to derive '<name>@<scale>x.gif' beside the first frame. When frames live in the "
+        "work folder's 'frames' subfolder, pass name or out_path for the work folder root so "
+        "the GIF lands beside the master.",
     )
     name: str | None = Field(
         default=None,
@@ -70,7 +73,9 @@ class ExportSpritesheetInput(BaseModel):
     out_path: str | None = Field(
         default=None,
         description="Exact destination path ending in .png. Pass either out_path or name; omit "
-        "both to derive '<name>_sheet.png' beside the first frame.",
+        "both to derive '<name>_sheet.png' beside the first frame. When frames live in the "
+        "work folder's 'frames' subfolder, pass name or out_path for the work folder root so "
+        "the sheet lands beside the master.",
     )
     name: str | None = Field(
         default=None,
@@ -90,7 +95,12 @@ class SliceSpritesheetInput(BaseModel):
     path: str = Field(..., description="Spritesheet PNG to slice")
     frame_width: int = Field(..., ge=1, le=MAX_DIM, description="Width of each frame in pixels")
     frame_height: int = Field(..., ge=1, le=MAX_DIM, description="Height of each frame in pixels")
-    out_dir: str = Field(..., description="Directory to write frame PNGs into (created if missing)")
+    out_dir: str = Field(
+        ...,
+        description="Directory to write frame PNGs into (created if missing). When the user has "
+        "not chosen a location, use a 'frames' subfolder beside the master canvas (or "
+        "'<name>_frames' when one folder holds several pieces).",
+    )
     prefix: str = Field(
         default="frame",
         pattern=r"^[A-Za-z0-9_-]+$",
