@@ -95,6 +95,20 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> dict[s
     intermediate RGB values are not palette colors, and counting them would
     invent near-duplicates and glitches right after a finish pass.
     """
+    if img.getchannel("A").getbbox() is None:
+        # Fully transparent canvas: all counts and edges are empty.
+        blank: dict[str, object] = {
+            "score": 100,
+            "colors": 0,
+            "near_duplicates": 0,
+            "strays": 0,
+            "outline_coverage": None,
+            "issues": [NO_ISSUES_NOTE],
+        }
+        if fix:
+            blank["fixed"] = {"merged_colors": 0, "strays_cleaned": 0}
+        return blank
+
     w, h = img.size
     px = load_pixels(img)
     counts: dict[tuple[int, int, int], int] = {}
@@ -174,7 +188,7 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> dict[s
                 px[x, y] = (*major, px[x, y][3])
             fixed["strays_cleaned"] = len(strays)
 
-    n_colors = len({px[x, y][:3] for y in range(h) for x in range(w) if px[x, y][3] == 255})
+    n_colors = len(counts)
     if n_colors > max_colors:
         issues.append(
             f"{n_colors} colors, over the {max_colors} budget — snap with "

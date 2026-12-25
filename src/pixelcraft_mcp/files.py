@@ -3,13 +3,98 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from PIL import Image as PILImage
 
 _MASTER_SIZE_RE = re.compile(r"_\d+x\d+$")
+
+
+@dataclass
+class _CanvasEntry:
+    path: Path
+    current: PILImage.Image
+    before: PILImage.Image | None
+    dirty: bool = False
+
+
+class _CanvasSession:
+    """Request-scoped canvas cache for batch and finish_piece.
+
+    Operations hand off edits in memory instead of decoding and encoding the
+    PNG on every step. load() returns a working copy so a failed operation
+    cannot leave partial mutations in the cached canvas; save() stores a fresh
+    copy, and flush() writes each dirty file once at session exit.
+    """
+
+    def __init__(self) -> None:
+        self._entries: dict[str, _CanvasEntry] = {}
+
+    @staticmethod
+    def _key(p: Path) -> str:
+        return str(p.resolve())
+
+    def has(self, p: Path) -> bool:
+        return self._key(p) in self._entries
+
+    def load(self, p: Path) -> tuple[PILImage.Image, PILImage.Image | None]:
+        key = self._key(p)
+        entry = self._entries.get(key)
+        if entry is None:
+            img = PILImage.open(p).convert("RGBA")
+            before = img.copy()
+            self._entries[key] = _CanvasEntry(p, img.copy(), before)
+            return img, before
+        return entry.current.copy(), entry.before
+
+    def save(self, p: Path, img: PILImage.Image) -> None:
+        key = self._key(p)
+        entry = self._entries.get(key)
+        if entry is None:
+            self._entries[key] = _CanvasEntry(p, img.copy(), None, dirty=True)
+        else:
+            entry.current = img.copy()
+            entry.dirty = True
+
+    def flush(self) -> None:
+        for entry in self._entries.values():
+            if not entry.dirty:
+                continue
+            entry.path.parent.mkdir(parents=True, exist_ok=True)
+            entry.current.save(entry.path)
+            entry.dirty = False
+
+
+_CANVAS_SESSION: ContextVar[_CanvasSession | None] = ContextVar(
+    "pixelcraft_canvas_session", default=None
+)
+
+
+@contextmanager
+def canvas_session() -> Generator[_CanvasSession]:
+    """Cache canvas load/save for a composite tool call.
+
+    Nested sessions reuse the active cache, so finish_piece inside batch keeps
+    one in-memory copy and flushes only when the outer call exits.
+    """
+    existing = _CANVAS_SESSION.get()
+    if existing is not None:
+        yield existing
+        return
+    session = _CanvasSession()
+    token = _CANVAS_SESSION.set(session)
+    try:
+        yield session
+    finally:
+        try:
+            session.flush()
+        finally:
+            _CANVAS_SESSION.reset(token)
 
 
 def _check_component(name: str) -> None:
@@ -144,16 +229,44 @@ def resolve_output(
     return resolve_canvas(str(candidate), suffix=ext, must_exist=False)
 
 
-def load_canvas(path: str) -> tuple[Path, PILImage.Image, PILImage.Image]:
+def load_canvas(path: str) -> tuple[Path, PILImage.Image, PILImage.Image | None]:
     """Load a canvas as RGBA, plus a pristine copy taken before any edits.
 
-    The copy feeds preview_diff. Tools that rebind the image to a new object
-    (transform/resize/scale) keep the old copy, so the diff sees a size mismatch
-    and falls back to a full preview, which is right since everything moved.
+    Inside an active canvas_session() this returns a working copy of the
+    in-memory canvas and the session's pre-edit snapshot, without touching the
+    PNG again. Outside a session the image is opened from disk and the copy
+    feeds preview_diff. Tools that rebind the image to a new object
+    (transform/resize/scale) keep the old snapshot, so the diff sees a size
+    mismatch and falls back to a full preview, which is right since everything
+    moved.
     """
+    session = _CANVAS_SESSION.get()
+    if session is not None:
+        p = resolve_canvas(path, must_exist=False)
+        if session.has(p):
+            img, before = session.load(p)
+            return p, img, before
     p = resolve_canvas(path, must_exist=True)
+    if session is not None:
+        img, before = session.load(p)
+        return p, img, before
     img = PILImage.open(p).convert("RGBA")
     return p, img, img.copy()
+
+
+def canvas_exists(p: Path) -> bool:
+    """True when a canvas is on disk or pending in the active session."""
+    session = _CANVAS_SESSION.get()
+    return p.exists() or (session is not None and session.has(p))
+
+
+def save_canvas(p: Path, img: PILImage.Image) -> None:
+    """Write an edited canvas, deferring to the session cache when active."""
+    session = _CANVAS_SESSION.get()
+    if session is None:
+        img.save(p)
+    else:
+        session.save(p, img)
 
 
 def canvas_pixels(img: PILImage.Image) -> Iterable[Any]:

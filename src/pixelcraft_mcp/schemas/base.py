@@ -24,9 +24,9 @@ class CanvasOp(BaseModel):
     )
     preview_diff: bool = Field(
         default=False,
-        description="With preview=true, show only the region this call changed instead of the "
-        "whole canvas — far cheaper for small edits on a big canvas. Falls back to "
-        "the full canvas when the change is large.",
+        description="Implies preview=true and shows only the region this call changed "
+        "instead of the whole canvas — far cheaper for small edits on a big canvas. "
+        "Falls back to the full canvas when the change is large.",
     )
     review: bool = Field(
         default=True,

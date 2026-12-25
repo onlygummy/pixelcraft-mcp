@@ -37,19 +37,66 @@ without parsing prose.
 ## Token cost
 
 A finished piece is 20-30 operations. The dominant cost is round trips, not
-tool schemas: the tool schemas are about 18k tokens, sent once and cached by
-the client, while every separate call re-sends the whole conversation. The
-tools follow from that:
+tool schemas; the tools follow from that:
 
-- `batch` is the default way to draw. Send a whole stage as one call;
-  its output is byte-identical to individual calls.
-- `preview_diff: true` returns only the region that changed, roughly 90% fewer
-  image tokens while iterating.
+- `batch` is the default way to draw. Send a whole stage as one call; its
+  output is byte-identical to individual calls.
+- `preview_diff: true` implies `preview: true` and returns only the region that
+  changed, roughly 90% fewer image tokens while iterating; it falls back to the
+  full canvas when the change is large.
 - High-level tools are preferred over pixel lists.
 - `canvas_info` takes `top_n` to trim its palette report.
 
-Client-side settings help too: prompt caching (tool schemas are a stable prefix
-and cache well) and per-session tool allow-listing. Tool descriptions are
-deliberately not compressed, because they carry craft guidance (light
-direction, material recipes, when to dither) that helps smaller models draw
-well.
+Client-side settings help too: prompt caching (the visible tool list is a
+stable prefix and caches well) and per-session tool allow-listing. Tool
+descriptions are deliberately not compressed, because they carry craft guidance
+(light direction, material recipes, when to dither) that helps smaller models
+draw well.
+
+### Tool discovery
+
+MCP clients send the whole visible tool list on every request, so the full
+42-tool surface measured 134,733 characters (about 34k tokens) before the model
+did anything. `app.py` registers all 42 tools and attaches FastMCP's
+`BM25SearchTransform(max_results=5, always_visible=CORE_TOOLS,
+search_result_serializer=serialize_tools_for_output_markdown)`. `CORE_TOOLS`
+names 13 always-visible workflow tools; with the transform's synthetic
+`search_tools` and `call_tool`, the visible listing is 15 tools and measures
+44,862 characters (about 11k tokens), roughly 67% less. Hidden tool schemas
+cost tokens only when searched.
+
+Considered options:
+
+- Trim tool descriptions: rejected, because the craft guidance is the product.
+- FastMCP experimental Code Mode: needs the extra `monty` dependency and a
+  sandbox, and overlaps the existing `batch` tool.
+- Strip output schemas globally with `ResponseLimitingMiddleware`: breaks the
+  42-tool outputSchema contract.
+- Cache responses globally: stale after mutations or external file edits.
+
+A client that calls a hidden tool directly still works, but the FastMCP client
+logs a warning that the tool is not listed and skips structured-content
+validation; going through `call_tool` avoids that.
+
+### Canvas session in batch and finish_piece
+
+Each operation used to reload and re-save the PNG and compute a full-canvas
+review plus preview, so a 20-operation batch on a 256x256 canvas took seconds.
+`batch` and `finish_piece` now run inside `files.canvas_session()` and
+`preview.quiet_results()`. The session holds canvases in memory for the request
+and flushes dirty images to disk once at exit; `load_canvas` returns working
+copies so a failed operation cannot leave partial in-memory mutations, and
+earlier successful operations still flush when a later one fails. Nested
+sessions, such as `finish_piece` inside `batch`, reuse the active session.
+`quiet_results()` skips each sub-operation's result envelope, preview, and
+review, so the final result carries one review of the final canvas.
+
+Measured with 20 `draw_line` operations: a 64x64 batch took 29.8 ms with
+`review=true` and 19.4 ms with `review=false`, down from 427.2 ms and 226.1 ms;
+at 256x256 the same batch took 75.9 ms and 24.2 ms, down from 2293.0 ms and
+2137.1 ms. `finish_piece` on 64x64 with `lint_fix=true` took 38.4 ms.
+
+Rejected alternatives: a persistent or global canvas cache across calls (stale
+after mutations or external file edits), changing `batch` semantics (operations
+still run in order and failures are still reported in `failed`), and disabling
+review by default (the final review stays).

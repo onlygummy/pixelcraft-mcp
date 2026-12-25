@@ -9,7 +9,13 @@ from PIL import ImageDraw
 
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.core.color import color_hex, parse_color
-from pixelcraft_mcp.files import canvas_pixels, load_canvas, resolve_output
+from pixelcraft_mcp.files import (
+    canvas_exists,
+    canvas_pixels,
+    load_canvas,
+    resolve_output,
+    save_canvas,
+)
 from pixelcraft_mcp.imageops import load_pixels
 from pixelcraft_mcp.preview import ToolResult, result
 from pixelcraft_mcp.schemas import (
@@ -64,14 +70,14 @@ async def create_canvas(params: CreateCanvasInput) -> ToolResult:
         tag=f"_{params.width}x{params.height}",
         ext=".png",
     )
-    if p.exists() and not params.overwrite:
+    if canvas_exists(p) and not params.overwrite:
         raise ValueError(
             f"'{p}' already exists. Pass overwrite=true to replace it, or choose a different path."
         )
     bg = parse_color(params.background)
     img = PILImage.new("RGBA", (params.width, params.height), bg)
     p.parent.mkdir(parents=True, exist_ok=True)
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "width": params.width,
@@ -125,7 +131,7 @@ async def draw_pixels(params: DrawPixelsInput) -> ToolResult:
             f"from the top-left; the largest valid point is "
             f"({img.width - 1}, {img.height - 1})."
         )
-    img.save(p)
+    save_canvas(p, img)
     payload: dict[str, Any] = {"canvas": str(p), "pixels_drawn": drawn}
     if skipped:
         payload["skipped_out_of_bounds"] = skipped
@@ -155,7 +161,7 @@ async def draw_line(params: DrawLineInput) -> ToolResult:
         fill=color,
         width=params.thickness,
     )
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "line": f"({params.x0},{params.y0}) -> ({params.x1},{params.y1})",
@@ -188,7 +194,7 @@ async def draw_rect(params: DrawRectInput) -> ToolResult:
         draw.rectangle(box, fill=color)
     else:
         draw.rectangle(box, outline=color, width=1)
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "rect": f"{params.width}x{params.height} at ({params.x},{params.y})",
@@ -222,7 +228,7 @@ async def draw_ellipse(params: DrawEllipseInput) -> ToolResult:
         draw.ellipse(box, fill=color)
     else:
         draw.ellipse(box, outline=color, width=1)
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "ellipse": f"{params.width}x{params.height} at ({params.x},{params.y})",
@@ -254,7 +260,7 @@ async def flood_fill(params: FloodFillInput) -> ToolResult:
         )
     color = parse_color(params.color)
     ImageDraw.floodfill(img, (params.x, params.y), color)
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "seed": f"({params.x},{params.y})",
@@ -289,7 +295,7 @@ async def replace_color(params: ReplaceColorInput) -> ToolResult:
             "Use canvas_info to list the colors actually present."
         )
     img.putdata([replace if px == find else px for px in data])
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "find": color_hex(find),
@@ -318,7 +324,7 @@ async def transform_canvas(params: TransformInput) -> ToolResult:
     """
     p, img, before = load_canvas(params.path)
     img = img.transpose(_TRANSPOSE[params.operation])
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "operation": params.operation.value,

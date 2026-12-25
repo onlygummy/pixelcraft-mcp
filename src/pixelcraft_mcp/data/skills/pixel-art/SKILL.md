@@ -21,7 +21,7 @@ Do not use for photo editing, vector graphics, or non-pixel-art illustration.
 
 ## Prerequisites
 
-- pixelcraft-mcp server connected. Tools are called by name, for example `create_canvas`, `batch`, and `finish_piece`.
+- pixelcraft-mcp server connected. A few core tools are always listed: `guide`, `palettes`, `batch`, `view_canvas`, `canvas_info`, `lint`, `finish_piece`, `define_rig`, `render_motion`, `check_loop`, `export_png`, `export_gif`, and `export_spritesheet`. For any other tool (for example `draw_rect`, `draw_polygon`, `shade_region`, or `create_canvas`), call `search_tools` with a short query to fetch its schema, then invoke it directly or through `call_tool`. Regular tools take their arguments under `params`; for a `batch` operation, search the drawing tool to get its exact `params`.
 - Tools write real files. Pass paths with underscores and no spaces, or use the `name` shortcut. Absolute paths are safest because relative paths resolve from the server working directory.
 
 ## Workflow
@@ -75,7 +75,7 @@ Manual path when you need step-by-step control: `outline_sprite`, then `apply_sp
 
 1. Batch each stage. Send a whole stage as ONE `batch` call instead of one call per operation; every separate call re-sends the conversation so far. Plan the stage, batch it, then view once.
 2. Describe shapes, don't enumerate pixels. `draw_polygon`, `draw_curve`, `draw_gradient`, `shade_region`, and `paint_grid` each replace tens to hundreds of single-pixel placements.
-3. While iterating on one detail, pass `preview_diff=true` to get back only the changed region.
+3. While iterating on one detail, pass `preview_diff=true` to get back only the changed region; it implies `preview=true`.
 4. Every mutating result includes a compact `review` object (lint score, colors, issues, ready-to-run `suggest` ops). Set `review=false` to skip it on large canvases or rapid retries.
 
 Symmetric subject? Draw the left half through stage 5, call `mirror_canvas`, then break symmetry (weapon, pose, lighting on one side).
@@ -86,7 +86,7 @@ Symmetric subject? Draw the left half through stage 5, call `mirror_canvas`, the
 - `batch` can start from a missing canvas only when `create_canvas` is its first operation. Omit `path` from operation params; the batch supplies the canvas path.
 - `finish_piece` runs lint before SPAA so the soft edge blends are not merged away. Do not swap that order by hand.
 - `lint` and `style_report` ignore semi-transparent SPAA blending pixels in palette checks. Do not treat partial alpha as extra palette colors.
-- Every mutating tool accepts `preview=true` and `preview_diff=true`; use them to check gates without opening files.
+- Every mutating tool accepts `preview=true` and `preview_diff=true`; `preview_diff=true` implies preview and shows only the changed region. Use them to check gates without opening files.
 - A motion key at `t = 1` is an error; cycles wrap on their own, so keys stay in `[0, 1)`.
 
 ## Validation
