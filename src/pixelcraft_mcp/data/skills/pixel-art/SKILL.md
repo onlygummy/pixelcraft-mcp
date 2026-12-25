@@ -32,6 +32,20 @@ Pick the canvas size from the sizing reference (`references/sizing.md` or `guide
 
 Name files with underscores, never spaces: master canvas `<name>_<width>x<height>.png`, scaled export `<name>@<scale>x.png`. Pass `name=` to `create_canvas`, `finish_piece`, and the export tools to build those names from a friendly base name automatically; spaces become `_` and the size or scale suffix is appended.
 
+When the user has not chosen where files go, keep one work folder per piece: the master, scaled PNG/GIF exports, spritesheet, and rig JSON in the folder root, and frame PNGs from `render_motion`, `slice_spritesheet`, or hand drawing in a `frames/` subfolder beside the master. If the user names any folder or path, follow it exactly; a folder the user wants flat stays flat. When one folder holds several pieces, put each piece's frames in `<name>_frames/` instead so frame files do not clash. To keep an export in the root, pass `out_dir=<work folder>/frames` and `export_path=<work folder>/<name>@<scale>x.gif` (or `_sheet.png`) to `render_motion`; pass `name` or `out_path` in the root to `export_gif` and `export_spritesheet` when frames live in `frames/`.
+
+```text
+<work folder>/
+  <name>_<width>x<height>.png  master canvas
+  <name>@<scale>x.png          scaled PNG export
+  <name>@<scale>x.gif          GIF export
+  <name>_sheet.png             spritesheet
+  <name>_rig.json              rig JSON for animated pieces
+  frames/                      frame PNGs beside the master
+    <prefix>_f00.png
+    ...
+```
+
 ### Stage 1: Palette first
 
 Call `build_ramp` once per material (5 steps; 7 for the hero material). Or pick a curated set with `palettes`. Never invent colors ad hoc mid-drawing. See the color reference for ramps, budgets, and shared shadows.
@@ -83,6 +97,7 @@ Symmetric subject? Draw the left half through stage 5, call `mirror_canvas`, the
 ## Gotchas
 
 - File and directory names never contain spaces; use `_`. Masters are `<name>_<width>x<height>.png`, scaled exports are `<name>@<scale>x.png`, and `@` is reserved for scale factors.
+- When the user has not chosen a file location, the default work folder keeps the master, exports, spritesheet, and rig JSON in the folder root and frames in `frames/` beside the master (or `<name>_frames/` when several pieces share a folder). Explicit user paths and folders always win.
 - `batch` can start from a missing canvas only when `create_canvas` is its first operation. Omit `path` from operation params; the batch supplies the canvas path.
 - `finish_piece` runs lint before SPAA so the soft edge blends are not merged away. Do not swap that order by hand.
 - `lint` and `style_report` ignore semi-transparent SPAA blending pixels in palette checks. Do not treat partial alpha as extra palette colors.

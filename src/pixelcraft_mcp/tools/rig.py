@@ -59,6 +59,9 @@ async def define_rig(params: DefineRigInput) -> ToolResult:
     with `z` so a swinging limb never tears a hole — give the torso a box that
     runs over the hips and shoulders. Read guide topic='animation' first.
 
+    In the default work folder, save the rig beside the master as
+    '<work folder>/<name>_rig.json' unless the user chose a path.
+
     Returns JSON {"rig", "source", "parts", "uncovered_pixels"}; plus the
     labelled preview image when preview=true. On failure returns "Error: ...".
     """
@@ -140,7 +143,11 @@ async def render_motion(params: RenderMotionInput) -> ToolResult:
     channels from scratch.
 
     Frames are written to out_dir as '<prefix>_f00.png', ... and returned in
-    order. Returns JSON {"rig", "source", "motion", "frames", "out_dir",
+    order. When the user has not chosen a location, pass out_dir as the
+    'frames' subfolder beside the master canvas (or '<name>_frames' when one
+    folder holds several pieces), and point export_path at the work folder root
+    so the GIF or spritesheet lands beside the master, not inside 'frames'.
+    Returns JSON {"rig", "source", "motion", "frames", "out_dir",
     "frame_paths", "loop"} plus "exported"/"export_kind" when export is set;
     plus a filmstrip image when preview=true. On failure returns "Error: ...".
     """

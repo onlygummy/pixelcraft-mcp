@@ -38,7 +38,8 @@ async def export_png(params: ExportPngInput) -> ToolResult:
     for a friendly base name: spaces become '_' and '@<scale>x.png' is
     appended, e.g. name='my gem' at scale 8 gives 'my_gem@8x.png'. Omit both
     to derive the name from the source canvas: 'test_gem_16x16.png' at scale 8
-    becomes 'test_gem@8x.png' beside it. Use scale 1 for game-ready true-size
+    becomes 'test_gem@8x.png' beside it, which is the work folder root in the
+    default layout. Use scale 1 for game-ready true-size
     assets and larger scales for display or sharing. Returns JSON {"source",
     "exported", "scale", "width", "height"}. On failure returns "Error: ...".
     """
@@ -81,7 +82,9 @@ async def export_gif(params: ExportGifInput) -> ToolResult:
     (alpha <= 128 becomes transparent). Source canvases are untouched.
     Pass either out_path for an exact file or name for a friendly base name:
     spaces become '_' and '@<scale>x.gif' is appended; omit both to derive the
-    name from the first frame. Names never contain spaces: use underscores.
+    name from the first frame. When frames live in the work folder's 'frames'
+    subfolder, pass name or out_path for the work folder root so the GIF lands
+    beside the master. Names never contain spaces: use underscores.
     Returns JSON {"exported", "frames", "frames_played", "scale", "width",
     "height"}. On failure returns "Error: ...".
     """
@@ -121,8 +124,10 @@ async def export_spritesheet(params: ExportSpritesheetInput) -> ToolResult:
     one row if omitted), with no padding — ideal for game engines. Source
     canvases are untouched. Pass either out_path for an exact file or name for
     a friendly base name: spaces become '_' and '_sheet.png' is appended; omit
-    both to derive the name from the first frame. Names never contain spaces:
-    use underscores. Returns JSON {"exported", "frames", "columns", "rows",
+    both to derive the name from the first frame. When frames live in the work
+    folder's 'frames' subfolder, pass name or out_path for the work folder root
+    so the sheet lands beside the master. Names never contain spaces: use
+    underscores. Returns JSON {"exported", "frames", "columns", "rows",
     "frame_width", "frame_height", "width", "height"}. On failure returns
     "Error: ...".
     """
@@ -153,9 +158,11 @@ async def slice_spritesheet(params: SliceSpritesheetInput) -> ToolResult:
     Tiles are read left-to-right, top-to-bottom on a strict frame_width x
     frame_height grid (partial tiles at the right/bottom edges are ignored)
     and written to out_dir as '<prefix>_f00.png', '<prefix>_f01.png', ....
-    Fully transparent tiles are skipped unless skip_empty=false. Returns JSON
-    {"source", "out_dir", "frames_written", "skipped_empty", "frame_paths"}.
-    On failure returns "Error: ...".
+    When the user has not chosen a location, pass out_dir as the 'frames'
+    subfolder beside the master canvas (or '<name>_frames' when one folder
+    holds several pieces). Fully transparent tiles are skipped unless
+    skip_empty=false. Returns JSON {"source", "out_dir", "frames_written",
+    "skipped_empty", "frame_paths"}. On failure returns "Error: ...".
     """
     _, sheet, _ = load_canvas(params.path)
     cols = sheet.width // params.frame_width

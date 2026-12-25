@@ -100,3 +100,39 @@ Rejected alternatives: a persistent or global canvas cache across calls (stale
 after mutations or external file edits), changing `batch` semantics (operations
 still run in order and failures are still reported in `failed`), and disabling
 review by default (the final review stays).
+
+### Work folder layout
+
+When the user has not chosen where files go, tools and guidance keep one work
+folder per piece: the master canvas, scaled PNG and GIF exports, spritesheet,
+and rig JSON in the folder root, and frame PNGs in a `frames/` subfolder beside
+the master. When one folder holds several pieces, frames go in
+`<name>_frames/` instead so frame files do not clash.
+
+```text
+<work folder>/
+  <name>_<width>x<height>.png  master canvas
+  <name>@<scale>x.png          scaled PNG export
+  <name>@<scale>x.gif          GIF export
+  <name>_sheet.png             spritesheet
+  <name>_rig.json              rig JSON for animated pieces
+  frames/                      frame PNGs
+```
+
+Precedence: an explicit user path or argument (`path`, `out_path`, `out_dir`,
+`export_path`, `name`) wins exactly and files are never moved or reorganized; a
+user-supplied folder for the piece keeps the master, exports, and rig in that
+folder with frames in `<folder>/frames/` unless the user asked for a flat
+folder; with no location at all, the layout applies relative to the server
+working directory. The guidance lives in `INSTRUCTIONS`, Stage 0 of `SKILL.md`,
+`references/animation.md`, tool and schema descriptions, and `docs/tools.md`.
+The layout keeps deliverables apart from intermediate frames without moving
+files.
+
+Rejected alternatives: auto-moving or reorganizing existing files after a
+call; a mandatory per-piece subfolder for every piece; and making
+`render_motion.out_dir` optional with a `frames/` default in this pass. The
+tools still require `out_dir` on `render_motion` and `slice_spritesheet`, and
+an omitted `render_motion.export_path` still defaults to `<out_dir>/<prefix>.gif`
+(or `.png`), so callers point `export_path` at the root when frames go in
+`frames/`.
