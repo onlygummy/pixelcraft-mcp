@@ -113,6 +113,8 @@ text starting with `Error: `; `batch` instead reports per-operation failures in
 its `failed` list.
 
 Clients that support MCP Skills can discover the `pixel-art` skill, which
-carries the workflow guide, one file per guide topic, and the palettes from the
-same data as `guide` and `palettes`. The `guide` tool stays the always-available
-interface for every client.
+serves the workflow guide as `SKILL.md`, each guide topic as
+`references/<topic>.md`, and the palettes as `references/palettes.md`. The
+topic files are the Markdown that `guide` reads too, and `references/palettes.md`
+is generated from the `palettes` data. The `guide` tool stays the
+always-available interface for every client.
