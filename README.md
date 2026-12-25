@@ -5,7 +5,7 @@
 [![downloads](https://img.shields.io/pypi/dm/pixelcraft-mcp.svg)](https://pypi.org/project/pixelcraft-mcp/)
 [![license](https://img.shields.io/github/license/onlygummy/pixelcraft-mcp.svg)](https://github.com/onlygummy/pixelcraft-mcp/blob/main/LICENSE)
 [![python](https://img.shields.io/pypi/pyversions/pixelcraft-mcp.svg)](https://pypi.org/project/pixelcraft-mcp/)
-[![pixelcraft-mcp MCP server on Glama](https://glama.ai/mcp/servers/onlygummy/pixelcraft-mcp/badge)](https://glama.ai/mcp/servers/onlygummy/pixelcraft-mcp)
+[![pixelcraft-mcp MCP server on Glama](https://glama.ai/mcp/servers/onlygummy/pixelcraft-mcp/badges/score.svg)](https://glama.ai/mcp/servers/onlygummy/pixelcraft-mcp)
 
 `pixelcraft-mcp` is a local MCP server for creating pixel art with an AI model.
 Canvases are ordinary PNG files on disk, edited with Pillow; one canvas pixel
