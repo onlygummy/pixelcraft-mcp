@@ -61,8 +61,10 @@ uv run ty check
 
 Publishing runs when you push a version tag. `.github/workflows/publish.yml`
 builds the sdist and wheel with `uv build`, uploads them to PyPI with
-`uv publish` through PyPI Trusted Publishing (no token), then creates the
-GitHub release for the tag.
+`uv publish` through PyPI Trusted Publishing (no token), and creates the
+GitHub release. A final `registry` job publishes `server.json` to the Official
+MCP Registry with `mcp-publisher`, pinned via `MCP_PUBLISHER_VERSION` and
+verified with cosign, and logs in with GitHub OIDC (no token).
 
 The tag must match the version in `pyproject.toml`: `v` followed by
 `uv version --short`. If they differ, the workflow fails before it builds.
@@ -71,6 +73,10 @@ The tag must match the version in `pyproject.toml`: `v` followed by
 
 Add a pending trusted publisher on PyPI: owner `onlygummy`, repository
 `pixelcraft-mcp`, workflow `publish.yml`, environment `pypi`.
+
+The `registry` job needs no setup. It authenticates as the repo's GitHub owner,
+so keep `server.json` and the `mcp-name` marker in `README.md` matching the
+package name and version (`tests/test_packaging.py` checks this).
 
 ### Publish a version
 

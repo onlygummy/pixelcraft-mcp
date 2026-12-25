@@ -69,3 +69,5 @@ release, name a version after `@`, for example `uvx pixelcraft-mcp@0.0.1`.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+<!-- mcp-name: io.github.onlygummy/pixelcraft-mcp -->
