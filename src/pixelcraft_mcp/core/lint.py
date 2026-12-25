@@ -9,7 +9,6 @@ from pixelcraft_mcp.imageops import Pixels, load_pixels
 
 NEAR_DUPLICATE = 14.0  # redmean distance under which two colors read as one
 STRAY_CONTRAST = 40.0  # an orphan pixel closer than this to its surroundings is noise
-
 _PARTNER_OFFSETS = [(dx, dy) for dy in range(-2, 3) for dx in range(-2, 3) if dx or dy] + [
     (4, 0),
     (-4, 0),
@@ -34,30 +33,40 @@ def _has_partner(px: Pixels, x: int, y: int, w: int, h: int, c: RGBA) -> bool:
 
 
 def outline_stats(img: PILImage.Image) -> tuple[float | None, int]:
-    """Outline coverage of the silhouette edge: share of edge pixels darker
-    than the pixel just inside them (near 0 = no outline, near 1 = full;
-    in between is a half-finished outline), plus the edge pixel count."""
+    """Outline coverage of the silhouette edge: share of edge pixels that read
+    as outline (near 0 = no outline, near 1 = full; in between is a
+    half-finished outline), plus the edge pixel count.
+
+    Only fully opaque pixels count: SPAA's semi-transparent softening sits
+    outside the outline, so letting it act as the silhouette edge would
+    dilute a finished outline into a false "half-finished" verdict. An edge
+    pixel reads as outline when it is clearly darker than its brightest solid
+    4-neighbor; comparing against every neighbor keeps pointy selective
+    outlines honest, where the pixel just inward is another outline pixel.
+    """
     w, h = img.size
     px = load_pixels(img)
     edge = dark = 0
     for y in range(h):
         for x in range(w):
             c = px[x, y]
-            if c[3] == 0:
+            if c[3] != 255:
                 continue
-            outward = [
+            outside = [
                 (dx, dy)
                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
-                if not (0 <= x + dx < w and 0 <= y + dy < h) or px[x + dx, y + dy][3] == 0
+                if not (0 <= x + dx < w and 0 <= y + dy < h) or px[x + dx, y + dy][3] != 255
             ]
-            if not outward:
-                continue
-            dx, dy = outward[0]
-            ix, iy = x - dx, y - dy
-            if not (0 <= ix < w and 0 <= iy < h) or px[ix, iy][3] == 0:
+            if not outside:
                 continue
             edge += 1
-            if _luma(c[:3]) < _luma(px[ix, iy][:3]) - 8:
+            neighbors = [
+                px[x + dx, y + dy]
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                if 0 <= x + dx < w and 0 <= y + dy < h
+            ]
+            brightest = max((_luma(n[:3]) for n in neighbors if n[3] == 255), default=None)
+            if brightest is not None and _luma(c[:3]) < brightest - 8:
                 dark += 1
     coverage = round(dark / edge, 2) if edge else None
     return coverage, edge
@@ -76,6 +85,11 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> dict[s
       too. Fix paints them with the
       surrounding color.
     * color budget, partial alpha, and outline coverage are reported.
+
+    Palette-based checks (near-duplicates, color budget, stray cleanup) look
+    at fully opaque pixels only: SPAA writes semi-transparent edge blends whose
+    intermediate RGB values are not palette colors, and counting them would
+    invent near-duplicates and glitches right after a finish pass.
     """
     w, h = img.size
     px = load_pixels(img)
@@ -88,6 +102,7 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> dict[s
                 continue
             if c[3] < 255:
                 partial += 1
+                continue
             counts[c[:3]] = counts.get(c[:3], 0) + 1
 
     issues: list[str] = []
@@ -117,7 +132,8 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> dict[s
             for y in range(h):
                 for x in range(w):
                     c = px[x, y]
-                    if c[3] and c[:3] in merge:
+                    # Leave SPAA's semi-transparent blends out of the merge.
+                    if c[3] == 255 and c[:3] in merge:
                         px[x, y] = merge[c[:3]] + (c[3],)
             fixed["merged_colors"] = len(merge)
 
@@ -126,8 +142,8 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> dict[s
     for y in range(h):
         for x in range(w):
             c = snap[x, y]
-            if c[3] == 0:
-                continue
+            if c[3] != 255:
+                continue  # SPAA softening and transparent pixels are not strays
             nbs = [
                 snap[x + dx, y + dy]
                 for dx in (-1, 0, 1)
@@ -136,7 +152,7 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> dict[s
             ]
             if len(nbs) < 8:
                 continue
-            opaque = [n[:3] for n in nbs if n[3]]
+            opaque = [n[:3] for n in nbs if n[3] == 255]
             if len(opaque) < 6:
                 continue  # an edge pixel; the silhouette is the outline's business
             if _has_partner(snap, x, y, w, h, c):
@@ -154,7 +170,7 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> dict[s
                 px[x, y] = (*major, px[x, y][3])
             fixed["strays_cleaned"] = len(strays)
 
-    n_colors = len({px[x, y][:3] for y in range(h) for x in range(w) if px[x, y][3]})
+    n_colors = len({px[x, y][:3] for y in range(h) for x in range(w) if px[x, y][3] == 255})
     if n_colors > max_colors:
         issues.append(
             f"{n_colors} colors, over the {max_colors} budget — snap with "

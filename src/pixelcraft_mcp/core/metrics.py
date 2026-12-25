@@ -147,20 +147,24 @@ def _silhouette_metrics(img: PILImage.Image) -> dict[str, Any]:
 
 
 def _dither_percent(img: PILImage.Image) -> float:
-    """Share of opaque pixels touching a different, nearby-tone color."""
+    """Share of opaque pixels touching a different, nearby-tone color.
+
+    Only fully opaque pixels count; SPAA's semi-transparent edge blends are
+    softening, not dithering.
+    """
     w, h = img.size
     px = load_pixels(img)
     opaque = dithered = 0
     for y in range(h):
         for x in range(w):
             c = px[x, y]
-            if c[3] == 0:
+            if c[3] != 255:
                 continue
             opaque += 1
             neighbours = [
                 px[nx, ny]
                 for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
-                if 0 <= nx < w and 0 <= ny < h and px[nx, ny][3]
+                if 0 <= nx < w and 0 <= ny < h and px[nx, ny][3] == 255
             ]
             if any(
                 n[:3] != c[:3] and color_distance(c[:3], n[:3]) < DITHER_DISTANCE
@@ -223,6 +227,8 @@ def style_report(img: PILImage.Image, max_colors: int = 16) -> dict[str, Any]:
 
     Returns palette counts, ramp luma spread, value-band pixel shares, hue-shift
     consistency, silhouette stats, outline coverage, dither share, and tips.
+    Palette-based measures look at fully opaque pixels only, so SPAA's
+    semi-transparent edge blends do not add fake colors to a finished piece.
     """
     w, h = img.size
     px = load_pixels(img)
@@ -230,7 +236,7 @@ def style_report(img: PILImage.Image, max_colors: int = 16) -> dict[str, Any]:
     for y in range(h):
         for x in range(w):
             c = px[x, y]
-            if c[3] == 0:
+            if c[3] != 255:
                 continue
             counts[c[:3]] = counts.get(c[:3], 0) + 1
     palette = _palette_metrics(counts, max_colors)
