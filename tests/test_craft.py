@@ -73,6 +73,16 @@ class LintTest(unittest.TestCase):
         self.assertEqual(rep["near_duplicates"], 1)
         self.assertEqual(len(img.getcolors()), 1)
 
+    def test_fix_reports_post_merge_color_count(self):
+        img = self.flat()
+        ImageDraw.Draw(img).rectangle([0, 0, 7, 15], fill=(62, 91, 158, 255))
+        rep = lint(img, max_colors=1, fix=True)
+        self.assertEqual(rep["fixed"], {"merged_colors": 1, "strays_cleaned": 0})
+        self.assertEqual(rep["colors"], 1)
+        issues = cast(list[str], rep["issues"])
+        self.assertFalse(any("budget" in issue for issue in issues))
+        self.assertEqual(rep["score"], 97)
+
     def test_low_contrast_speck_is_cleaned_glint_is_kept(self):
         img = self.flat()
         img.putpixel((4, 4), (80, 108, 180, 255))  # noise: visible, but only just

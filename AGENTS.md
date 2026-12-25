@@ -17,7 +17,7 @@
 - Lint: `uv run ruff check` (add `--fix` to apply fixes).
 - Format: `uv run ruff format` (or `uv run ruff format --check` to verify without writing). `ruff format --check` also covers the Python code blocks in the Markdown docs.
 - Type check: `uv run ty check`.
-- Run all tests: `uv run python -m unittest discover -s tests`. Use unittest, not pytest. The 85 tests need no running server; `tests/test_packaging.py` shells out to `uv build --wheel`, so `uv` must be on PATH, and `tests/test_server.py` drives the FastMCP app in memory through `fastmcp.Client`.
+- Run all tests: `uv run python -m unittest discover -s tests`. Use unittest, not pytest. The 86 tests need no running server; `tests/test_packaging.py` shells out to `uv build --wheel`, so `uv` must be on PATH, and `tests/test_server.py` drives the FastMCP app in memory through `fastmcp.Client`.
 - Run one test file: `uv run python tests/test_server.py` (each test file has a `unittest.main()` guard), or `uv run python -m unittest discover -s tests -p test_rig.py`.
 - Run the server over stdio: `uv run pixelcraft-mcp` or `uv run -m pixelcraft_mcp`. It blocks waiting for a client, so starting it to "check for errors" looks like a hang.
 - Build: `uv build` writes the sdist and wheel to `dist/`. `uv publish` uploads to PyPI.
