@@ -22,6 +22,12 @@ dependencies = [
 [project.scripts]
 pixelcraft-mcp = "pixelcraft_mcp.__main__:main"
 
+[project.urls]
+Homepage = "https://github.com/onlygummy/pixelcraft-mcp"
+Repository = "https://github.com/onlygummy/pixelcraft-mcp"
+Issues = "https://github.com/onlygummy/pixelcraft-mcp/issues"
+Changelog = "https://github.com/onlygummy/pixelcraft-mcp/releases"
+
 [dependency-groups]
 dev = [
     "ruff>=0.17.8,<1.0.0",
