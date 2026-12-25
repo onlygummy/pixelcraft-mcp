@@ -14,7 +14,21 @@ crisp. No paid software or external apps are needed.
 The tools encode pixel-art craft, so models, including small ones, can produce
 good sprites: hue-shifted shading ramps, one-call auto-shading, dithered
 gradients, symmetry mirroring, text-grid drawing and reading, curated palettes,
-lint, and an on-demand technique guide (`guide`).
+lint, and an on-demand technique guide (`guide`), also published as the
+`pixel-art` Agent Skill for clients that support MCP Skills.
+
+## Examples
+
+<table>
+  <tr>
+    <td><img src="examples/amber_shrine@4x.png" width="420" alt="Amber Shrine, a torii gate on a mountain lake at golden hour with maple foliage, a stone lantern, and a stone path"></td>
+    <td><img src="examples/kitsune_guardian@4x.png" width="210" alt="Kitsune Guardian, a white three-tailed fox spirit with a red bib, gold bell, and floating lantern"></td>
+  </tr>
+</table>
+
+Both pieces were drawn with the server's tools. The `@4x` files are nearest-neighbor
+exports of the masters in `examples/`: `amber_shrine_160x120.png` and
+`kitsune_guardian_64x64.png`.
 
 ## What you need
 
@@ -47,7 +61,7 @@ release, name a version after `@`, for example `uvx pixelcraft-mcp@0.0.1`.
 
 ## Docs
 
-- [Tools](docs/tools.md): all 41 tools by group, and shared conventions
+- [Tools](docs/tools.md): all 42 tools by group, and shared conventions
 - [Animation](docs/animation.md): rig one drawing and render a motion cycle
 - [Design](docs/design.md): why the server is built this way, and token cost
 - [Developing](docs/developing.md): run from source, test, and publish
