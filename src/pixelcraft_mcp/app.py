@@ -14,6 +14,10 @@ from collections.abc import Awaitable, Callable
 from typing import Any, TypeVar, cast
 
 from fastmcp import FastMCP
+from fastmcp.server.transforms.search import (
+    BM25SearchTransform,
+    serialize_tools_for_output_markdown,
+)
 from fastmcp.skills.provider import SkillCatalogProvider
 from pydantic import BaseModel
 
@@ -25,15 +29,36 @@ INSTRUCTIONS = """\
 pixelcraft-mcp draws pixel art onto ordinary PNG files on disk.
 Read guide(topic='workflow') before starting a new piece; other topics cover
 sizing, color, shading, dithering, materials, characters, scenes, and animation.
-Use batch to send a whole drawing stage in one call; operations run in order and
-share the canvas path. Pass preview=true to see the result, or preview_diff=true
-to see only the changed region. Colors are hex (#1a1c2c), CSS names (crimson),
-or transparent. File and folder names never contain spaces: use underscores and
+A few core workflow tools are always listed. For any other tool, call
+search_tools with a short natural-language query to fetch its schema, then
+invoke it directly or through call_tool. Use batch to send a whole drawing
+stage in one call; operations run in order and share the canvas path. Pass
+preview=true to see the result; preview_diff=true implies preview and shows
+only the changed region. Colors are hex (#1a1c2c), CSS names (crimson), or
+transparent. File and folder names never contain spaces: use underscores and
 name masters '<name>_<width>x<height>.png', scaled exports '<name>@<scale>x.png'.
 Pass name= to create and export tools to build these names from a friendly base
 name (spaces become '_' and the size or scale suffix is appended).
 Tool failures return text starting with 'Error: '.
 """
+
+# Keep the workflow's primary tools visible in every listing; low-level
+# operations stay callable but are discovered on demand through search_tools.
+CORE_TOOLS = [
+    "guide",
+    "palettes",
+    "batch",
+    "view_canvas",
+    "canvas_info",
+    "lint",
+    "finish_piece",
+    "define_rig",
+    "render_motion",
+    "check_loop",
+    "export_png",
+    "export_gif",
+    "export_spritesheet",
+]
 
 mcp = FastMCP(
     "pixelcraft_mcp",
@@ -42,6 +67,13 @@ mcp = FastMCP(
     description="Local pixel art MCP server: create, draw, view, and export sprites, GIFs, and spritesheets on plain PNG files.",
     website_url="https://github.com/onlygummy/pixelcraft-mcp",
     providers=[SkillCatalogProvider([build_skill()])],
+)
+mcp.add_transform(
+    BM25SearchTransform(
+        max_results=5,
+        always_visible=CORE_TOOLS,
+        search_result_serializer=serialize_tools_for_output_markdown,
+    )
 )
 
 # Batch-eligible operations: tool name (also the op name used in batch)

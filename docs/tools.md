@@ -1,7 +1,35 @@
 # Tools
 
-This page lists the 42 tools grouped by purpose and the conventions shared by
-all tools.
+This page lists the 42 registered tools grouped by purpose, explains how clients
+discover them, and describes the conventions shared by all tools.
+
+## Tool discovery
+
+The server registers 42 tools. A client listing shows the 13 core workflow
+tools (`guide`, `palettes`, `batch`, `view_canvas`, `canvas_info`, `lint`,
+`finish_piece`, `define_rig`, `render_motion`, `check_loop`, `export_png`,
+`export_gif`, `export_spritesheet`) plus `search_tools` and `call_tool`, for
+15 visible tools. The full 42-tool surface is about 34k tokens because tool
+descriptions carry craft guidance; the visible 15 take about 11k tokens,
+roughly 67% less. Hidden tool schemas cost tokens only when searched.
+
+`search_tools` takes a top-level `query` argument, for example
+`{"query": "draw a rectangle"}`, and returns Markdown schemas for up to 5
+hidden tools that match.
+
+`call_tool` takes top-level `name` and `arguments` to run a hidden tool. For a
+regular tool, put its parameters under `params` inside `arguments`:
+
+```json
+{
+  "name": "create_canvas",
+  "arguments": {"params": {"path": "gem_16x16.png", "width": 16, "height": 16}}
+}
+```
+
+All 42 tools remain callable. Calling a hidden tool directly still works, but
+FastMCP clients log a warning that the tool is not listed; calling it through
+`call_tool` avoids the warning.
 
 ## Craft (color, shading, knowledge)
 
@@ -71,10 +99,10 @@ all tools.
 ## Conventions
 
 Mutating tools accept `preview: true` to return a rendered image in the same
-call, and `preview_diff: true` to return only the region that changed (roughly
-90% fewer image tokens while iterating; falls back to the full canvas when the
-change is large). Colors are hex (`#1a1c2c`, `#1a1c2cff`), CSS names
-(`crimson`), or `transparent`, which erases.
+call. `preview_diff: true` implies `preview: true` and returns only the region
+that changed (roughly 90% fewer image tokens while iterating; falls back to the
+full canvas when the change is large). Colors are hex (`#1a1c2c`, `#1a1c2cff`),
+CSS names (`crimson`), or `transparent`, which erases.
 
 File and directory names cannot contain spaces; use `_` instead. Name a master
 `<name>_<width>x<height>.png` (for example `test_gem_16x16.png`) and a scaled
@@ -99,10 +127,11 @@ Mutating tools also include a compact `review` object in the result: the lint
 score, color count, issues, and any ready-to-run `suggest` operation that fixes
 them safely (for example `lint` with `fix: true` or `outline_sprite`). It saves
 a separate `lint` call after each edit and is omitted for an empty canvas or
-when `review: false` is passed. `batch` computes it once on the final canvas
-and can start from a missing file when its first operation is `create_canvas`,
-so a whole piece can be created, drawn, reviewed, finished, and exported in one
-or two calls.
+when `review: false` is passed. `batch` and `finish_piece` keep the working
+canvas in memory for the whole call and compute one final review, not one per
+operation. `batch` can start from a missing file when its first operation is
+`create_canvas`, so a whole piece can be created, drawn, reviewed, finished,
+and exported in one or two calls.
 
 Every tool publishes an output schema. Data-returning tools have typed object
 schemas: they put the payload in `structuredContent` matching that schema, and

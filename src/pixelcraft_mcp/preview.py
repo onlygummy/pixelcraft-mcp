@@ -10,6 +10,9 @@ from __future__ import annotations
 import io
 import json
 import math
+from collections.abc import Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from fastmcp.tools import ToolResult
@@ -19,6 +22,23 @@ from PIL import ImageChops, ImageDraw, ImageFont
 
 from pixelcraft_mcp.constants import MAX_SCALE, VIEW_TARGET
 from pixelcraft_mcp.review import review_canvas
+
+_QUIET_RESULTS: ContextVar[bool] = ContextVar("pixelcraft_quiet_results", default=False)
+
+
+@contextmanager
+def quiet_results() -> Generator[None]:
+    """Skip result envelopes for composite tools that discard sub-op results.
+
+    Batch and finish_piece run existing tool bodies for their pixel edits but
+    discard each operation's ToolResult, so JSON encoding, preview rendering,
+    and the review/lint pass would all be wasted work.
+    """
+    token = _QUIET_RESULTS.set(True)
+    try:
+        yield
+    finally:
+        _QUIET_RESULTS.reset(token)
 
 
 def error_detail(exc: Exception) -> str:
@@ -40,6 +60,8 @@ def error_result(exc: Exception) -> ToolResult:
 
 def text_result(payload: dict) -> ToolResult:
     """JSON-only tool result: keep the JSON text and add structured_content."""
+    if _QUIET_RESULTS.get():
+        return ToolResult(content="")
     return ToolResult(
         content=json.dumps(payload, indent=2),
         structured_content=payload,
@@ -48,6 +70,8 @@ def text_result(payload: dict) -> ToolResult:
 
 def image_result(payload: dict, text: str, image: Image) -> ToolResult:
     """Text plus one rendered image, with the payload as structured_content."""
+    if _QUIET_RESULTS.get():
+        return ToolResult(content="")
     return ToolResult(
         content=[text, image.to_image_content()],
         structured_content=payload,
@@ -163,19 +187,25 @@ def result(
 ) -> ToolResult:
     """Tool result envelope: JSON text, structured payload, optional preview image.
 
-    `params` carries `preview` and `preview_diff`. With preview_diff and a
-    `before` snapshot, only the changed region is rendered; a large or
-    size-changing edit falls back to the whole canvas.
+    `params` carries `preview` and `preview_diff`. preview_diff implies
+    preview: with a `before` snapshot, only the changed region is rendered; a
+    large or size-changing edit falls back to the whole canvas. Inside a
+    quiet_results() block (batch/finish_piece sub-ops) the envelope is skipped.
 
     A compact quality review is attached when `review` is true and
     `params.review` is not false; pass `review=False` when the payload already
     reports on itself (the lint tool).
     """
+    if _QUIET_RESULTS.get():
+        return ToolResult(content="")
     if review and getattr(params, "review", True):
         report = review_canvas(img, getattr(params, "max_colors", 16))
         if report is not None:
             payload = {**payload, "review": report}
-    if params.preview and getattr(params, "preview_diff", False) and before is not None:
+    want_preview = bool(getattr(params, "preview", False)) or bool(
+        getattr(params, "preview_diff", False)
+    )
+    if want_preview and getattr(params, "preview_diff", False) and before is not None:
         diff = diff_view(img, before)
         if diff is not None:
             cropped, label = diff
@@ -185,7 +215,7 @@ def result(
                 payload, json.dumps(payload, indent=2), preview_image(cropped, scale)
             )
     text = json.dumps(payload, indent=2)
-    if params.preview:
+    if want_preview:
         return image_result(payload, text, preview_image(img))
     return text_result(payload)
 

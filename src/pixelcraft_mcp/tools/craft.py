@@ -26,9 +26,9 @@ from pixelcraft_mcp.core.shading import (
     shade_sphere,
 )
 from pixelcraft_mcp.core.spaa import apply_spaa as apply_subpixel_aa
-from pixelcraft_mcp.files import load_canvas, resolve_output
+from pixelcraft_mcp.files import canvas_session, load_canvas, resolve_output, save_canvas
 from pixelcraft_mcp.imageops import load_pixels
-from pixelcraft_mcp.preview import ToolResult, result, text_result
+from pixelcraft_mcp.preview import ToolResult, quiet_results, result, text_result
 from pixelcraft_mcp.schemas import (
     ApplyPaletteInput,
     AsciiViewInput,
@@ -137,7 +137,7 @@ async def draw_gradient(params: DrawGradientInput) -> ToolResult:
             "no pixels painted — the region is outside the canvas or the "
             f"paint_over='{params.paint_over.value}' filter matched nothing."
         )
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "region": f"{params.width}x{params.height} at ({params.x},{params.y})",
@@ -213,7 +213,7 @@ async def shade_region(params: ShadeRegionInput) -> ToolResult:
                 base_idx=base_idx,
                 upright=params.mode == ShadeMode.CYLINDER_UPRIGHT,
             )
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "mode": params.mode.value,
@@ -251,7 +251,7 @@ async def draw_polygon(params: DrawPolygonInput) -> ToolResult:
         draw.polygon(xy, fill=color)
     else:
         draw.polygon(xy, outline=color)
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "vertices": len(xy),
@@ -296,7 +296,7 @@ async def draw_curve(params: DrawCurveInput) -> ToolResult:
         draw.point(pts[0], fill=color)
     else:
         draw.line(pts, fill=color, width=params.thickness, joint="curve")
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "from": f"({params.x0},{params.y0})",
@@ -339,7 +339,7 @@ async def apply_spaa(params: SpaaInput) -> ToolResult:
             "diagonal edges yet, or `background` doesn't match the actual backdrop "
             "color (omit it for transparent backgrounds)."
         )
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "edge_pixels": edge_n,
@@ -385,7 +385,7 @@ async def paint_grid(params: PaintGridInput) -> ToolResult:
             if skipped
             else "Error: nothing painted — the grid contains only '.'/' ' skip characters."
         )
-    img.save(p)
+    save_canvas(p, img)
     payload: dict[str, Any] = {
         "canvas": str(p),
         "at": f"({params.x},{params.y})",
@@ -461,7 +461,7 @@ async def mirror_canvas(params: MirrorInput) -> ToolResult:
             else:
                 if pos > mpos:
                     px[m] = px[x, y]
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "direction": params.direction.value,
@@ -488,7 +488,7 @@ async def lint(params: LintInput) -> ToolResult:
     p, img, before = load_canvas(params.path)
     report = lint_image(img, params.max_colors, params.fix)
     if params.fix:
-        img.save(p)
+        save_canvas(p, img)
         report["score_after"] = lint_image(img.copy(), params.max_colors)["score"]
     payload = {"canvas": str(p), **report}
     # The payload already is the lint report; skip the embedded review.
@@ -566,40 +566,46 @@ async def finish_piece(params: FinishPieceInput) -> ToolResult:
     unless review=false. Plus a rendered image when preview=true. On failure
     returns "Error: ...".
     """
-    p, _, before = load_canvas(params.path)
-    applied: list[str] = []
-    if params.palette is not None:
-        await _run_op("apply_palette", ApplyPaletteInput(path=str(p), palette=params.palette))
-        applied.append("palette")
-    if params.outline is not None:
-        await _run_op(
-            "outline_sprite",
-            OutlineInput(path=str(p), mode=params.outline, color=params.outline_color),
-        )
-        applied.append("outline")
-    if params.lint_fix:
-        await _run_op("lint", LintInput(path=str(p), max_colors=params.max_colors, fix=True))
-        applied.append("lint")
-    if params.spaa:
-        await _run_op("apply_spaa", SpaaInput(path=str(p), strength=params.spaa_strength))
-        applied.append("spaa")
-    exported: str | None = None
-    if params.export_path is not None or params.export_name is not None:
-        target = resolve_output(
-            params.export_path,
-            params.export_name,
-            source=p,
-            tag=f"@{params.export_scale}x",
-            ext=".png",
-        )
-        await _run_op(
-            "export_png",
-            ExportPngInput(path=str(p), out_path=str(target), scale=params.export_scale),
-        )
-        exported = str(target)
-        applied.append("export")
-    _, img, _ = load_canvas(params.path)
-    payload: dict[str, Any] = {"canvas": str(p), "applied": applied}
-    if exported is not None:
-        payload["exported"] = exported
-    return result(payload, img, params, before)
+    with canvas_session():
+        p, _, before = load_canvas(params.path)
+        applied: list[str] = []
+        exported: str | None = None
+        with quiet_results():
+            if params.palette is not None:
+                await _run_op(
+                    "apply_palette", ApplyPaletteInput(path=str(p), palette=params.palette)
+                )
+                applied.append("palette")
+            if params.outline is not None:
+                await _run_op(
+                    "outline_sprite",
+                    OutlineInput(path=str(p), mode=params.outline, color=params.outline_color),
+                )
+                applied.append("outline")
+            if params.lint_fix:
+                await _run_op(
+                    "lint", LintInput(path=str(p), max_colors=params.max_colors, fix=True)
+                )
+                applied.append("lint")
+            if params.spaa:
+                await _run_op("apply_spaa", SpaaInput(path=str(p), strength=params.spaa_strength))
+                applied.append("spaa")
+            if params.export_path is not None or params.export_name is not None:
+                target = resolve_output(
+                    params.export_path,
+                    params.export_name,
+                    source=p,
+                    tag=f"@{params.export_scale}x",
+                    ext=".png",
+                )
+                await _run_op(
+                    "export_png",
+                    ExportPngInput(path=str(p), out_path=str(target), scale=params.export_scale),
+                )
+                exported = str(target)
+                applied.append("export")
+        _, img, _ = load_canvas(params.path)
+        payload: dict[str, Any] = {"canvas": str(p), "applied": applied}
+        if exported is not None:
+            payload["exported"] = exported
+        return result(payload, img, params, before)

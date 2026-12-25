@@ -9,18 +9,22 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastmcp import Client
 from fastmcp.skills import SkillsClientExtension
 from PIL import Image, ImageDraw
 
+from pixelcraft_mcp.app import CORE_TOOLS
 from pixelcraft_mcp.data.guides import GUIDE_TOPICS, GUIDES, skill_files
 from pixelcraft_mcp.data.palettes import PALETTES
 from pixelcraft_mcp.imageops import load_pixels
+from pixelcraft_mcp.preview import review_canvas
 from pixelcraft_mcp.server import mcp
 from pixelcraft_mcp.skills import SKILL_NAME
 
 EXPECTED_TOOL_COUNT = 42
+EXPECTED_VISIBLE_TOOL_COUNT = len(CORE_TOOLS) + 2
 EXPECTED_OUTPUT_SCHEMA_TOOLS = 42
 CAPABILITY_TAGS = {
     "craft",
@@ -41,10 +45,29 @@ def list_tools():
     return asyncio.run(run())
 
 
+def registered_tools():
+    """All registered tools, bypassing the search transform's visible listing."""
+
+    async def run():
+        return await mcp._list_tools()
+
+    return asyncio.run(run())
+
+
 def call(name, params, *, raise_on_error=True):
     async def run():
         async with Client(mcp) as client:
             return await client.call_tool(name, {"params": params}, raise_on_error=raise_on_error)
+
+    return asyncio.run(run())
+
+
+def call_args(name, arguments, *, raise_on_error=True):
+    """Call a tool with raw top-level arguments (synthetic search tools)."""
+
+    async def run():
+        async with Client(mcp) as client:
+            return await client.call_tool(name, arguments, raise_on_error=raise_on_error)
 
     return asyncio.run(run())
 
@@ -61,7 +84,7 @@ def server_session():
 
 def tool_tags():
     """Server-side tags, which the MCP wire schema does not carry."""
-    names = [t.name for t in list_tools()]
+    names = [t.name for t in registered_tools()]
 
     async def run():
         tags = {}
@@ -76,25 +99,58 @@ def tool_tags():
 
 class ToolSurfaceTest(unittest.TestCase):
     def test_registers_all_tools(self):
-        tools = list_tools()
+        tools = registered_tools()
         names = {t.name for t in tools}
         self.assertEqual(len(tools), EXPECTED_TOOL_COUNT)
         for name in ("create_canvas", "batch", "render_motion", "guide"):
             self.assertIn(name, names)
 
-    def test_every_tool_has_description_and_params_schema(self):
-        for tool in list_tools():
+    def test_lists_core_tools_plus_search_interface(self):
+        tools = list_tools()
+        names = {t.name for t in tools}
+        self.assertEqual(len(tools), EXPECTED_VISIBLE_TOOL_COUNT)
+        self.assertEqual(names, set(CORE_TOOLS) | {"search_tools", "call_tool"})
+
+    def test_every_registered_tool_has_description_and_params_schema(self):
+        for tool in registered_tools():
             self.assertTrue(tool.description and tool.description.strip(), tool.name)
             self.assertTrue(tool.title and tool.title.strip(), tool.name)
-            props = tool.input_schema.get("properties", {})
+            props = tool.parameters.get("properties", {})
             self.assertIn("params", props, tool.name)
 
+    def test_search_interface_tools_have_schemas(self):
+        tools = {t.name: t for t in list_tools()}
+        self.assertTrue(tools["search_tools"].description)
+        self.assertIn("query", tools["search_tools"].input_schema["properties"])
+        self.assertTrue(tools["call_tool"].description)
+        props = tools["call_tool"].input_schema["properties"]
+        self.assertIn("name", props)
+        self.assertIn("arguments", props)
+
     def test_output_schema_count(self):
-        with_schema = [t.name for t in list_tools() if t.output_schema]
+        with_schema = [t.name for t in registered_tools() if t.output_schema]
         self.assertEqual(len(with_schema), EXPECTED_OUTPUT_SCHEMA_TOOLS)
 
+    def test_search_finds_hidden_tool_and_proxy_calls_it(self):
+        found = call_args("search_tools", {"query": "draw a rectangle"})
+        text = "\n".join(getattr(item, "text", "") for item in found.content)
+        self.assertIn("draw_rect", text)
+        self.assertIn("Parameters", text)
+        with tempfile.TemporaryDirectory() as tmp:
+            canvas = Path(tmp) / "proxy.png"
+            created = call_args(
+                "call_tool",
+                {
+                    "name": "create_canvas",
+                    "arguments": {"params": {"path": str(canvas), "width": 4, "height": 4}},
+                },
+            )
+            body = "\n".join(getattr(item, "text", "") for item in created.content)
+            self.assertIn('"width": 4', body)
+            self.assertTrue(canvas.exists())
+
     def test_output_schemas_describe_data_payloads(self):
-        tools = {t.name: t for t in list_tools()}
+        tools = {t.name: t for t in registered_tools()}
         expected = {
             "create_canvas": {"canvas", "width", "height", "background", "review"},
             "draw_rect": {"canvas", "rect", "color", "filled", "preview", "review"},
@@ -162,6 +218,7 @@ class ToolSurfaceTest(unittest.TestCase):
         instructions, info = server_session()
         self.assertIn("guide", instructions)
         self.assertIn("batch", instructions)
+        self.assertIn("search_tools", instructions)
         self.assertIn("underscores", instructions)
         self.assertEqual(info.name, "pixelcraft_mcp")
         self.assertIn("pixel art", info.description.lower())
@@ -198,7 +255,7 @@ class PreviewTest(unittest.TestCase):
         self.assertFalse(res.is_error)
         self.assertTrue(self.canvas.exists())
 
-    def test_preview_diff_returns_cropped_image(self):
+    def test_preview_diff_alone_returns_cropped_image(self):
         call("create_canvas", {"path": str(self.canvas), "width": 32, "height": 32})
         res = call(
             "draw_rect",
@@ -209,7 +266,6 @@ class PreviewTest(unittest.TestCase):
                 "width": 4,
                 "height": 4,
                 "color": "crimson",
-                "preview": True,
                 "preview_diff": True,
             },
         )
@@ -402,6 +458,30 @@ class BatchAndExportTest(unittest.TestCase):
         self.assertIn("no pixels of color", payload["failed"][0])
         self.assertEqual(res.structured_content, payload)
         self.assertFalse(res.is_error)
+        info = call("canvas_info", {"path": str(self.canvas)}).structured_content
+        counts = {item["color"]: item["count"] for item in info["top_colors"]}
+        self.assertEqual(counts.get("#ff0000"), 4)
+
+    def test_batch_reviews_only_the_final_canvas(self):
+        with patch("pixelcraft_mcp.preview.review_canvas", wraps=review_canvas) as review:
+            res = call(
+                "batch",
+                {
+                    "path": str(self.canvas),
+                    "operations": [
+                        {
+                            "op": "draw_rect",
+                            "params": {"x": 0, "y": 0, "width": 2, "height": 2, "color": "#ff0000"},
+                        },
+                        {
+                            "op": "draw_rect",
+                            "params": {"x": 4, "y": 4, "width": 2, "height": 2, "color": "#00ff00"},
+                        },
+                    ],
+                },
+            )
+        self.assertEqual(res.structured_content["ok"], 2)
+        self.assertEqual(review.call_count, 1)
 
     def test_batch_rejects_unknown_operation(self):
         res = call(

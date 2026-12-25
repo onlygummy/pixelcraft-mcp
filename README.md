@@ -62,7 +62,7 @@ release, name a version after `@`, for example `uvx pixelcraft-mcp@0.0.1`.
 
 ## Docs
 
-- [Tools](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/tools.md): all 42 tools by group, and shared conventions
+- [Tools](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/tools.md): all 42 tools by group, tool discovery (13 core tools listed, the rest found with `search_tools`), and shared conventions
 - [Animation](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/animation.md): rig one drawing and render a motion cycle
 - [Design](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/design.md): why the server is built this way, and token cost
 - [Developing](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/developing.md): run from source, test, and publish

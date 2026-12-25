@@ -12,7 +12,13 @@ from PIL import ImageChops
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.core import motion
 from pixelcraft_mcp.core.color import color_hex, outline_color, parse_color
-from pixelcraft_mcp.files import canvas_pixels, load_canvas, load_frames, resolve_canvas
+from pixelcraft_mcp.files import (
+    canvas_pixels,
+    load_canvas,
+    load_frames,
+    resolve_canvas,
+    save_canvas,
+)
 from pixelcraft_mcp.imageops import dilate, ghost, load_mask_pixels, load_pixels
 from pixelcraft_mcp.preview import (
     ToolResult,
@@ -131,7 +137,7 @@ async def copy_region(params: CopyRegionInput) -> ToolResult:
         dest.alpha_composite(region, at)
     else:
         dest.paste(region, at)
-    dest.save(dest_p)
+    save_canvas(dest_p, dest)
     payload = {
         "source": str(src_p),
         "canvas": str(dest_p),
@@ -167,7 +173,7 @@ async def shift_canvas(params: ShiftCanvasInput) -> ToolResult:
         shifted = PILImage.new("RGBA", img.size, (0, 0, 0, 0))
         shifted.paste(img, (params.dx, params.dy))
         img = shifted
-    img.save(p)
+    save_canvas(p, img)
     payload = {"canvas": str(p), "shift": f"({params.dx},{params.dy})", "wrap": params.wrap}
     return result(payload, img, params, before)
 
@@ -197,7 +203,7 @@ async def resize_canvas(params: ResizeCanvasInput) -> ToolResult:
     offset = (round((params.width - img.width) * fx), round((params.height - img.height) * fy))
     resized = PILImage.new("RGBA", (params.width, params.height), (0, 0, 0, 0))
     resized.paste(img, offset)
-    resized.save(p)
+    save_canvas(p, resized)
     payload = {
         "canvas": str(p),
         "width": params.width,
@@ -227,7 +233,7 @@ async def scale_canvas(params: ScaleCanvasInput) -> ToolResult:
     """
     p, img, before = load_canvas(params.path)
     scaled = img.resize((params.width, params.height), PILImage.Resampling.NEAREST)
-    scaled.save(p)
+    save_canvas(p, scaled)
     payload = {"canvas": str(p), "width": scaled.width, "height": scaled.height}
     return result(payload, scaled, params, before)
 
@@ -275,7 +281,7 @@ async def apply_palette(params: ApplyPaletteInput) -> ToolResult:
             changed += 1
         out.append((new[0], new[1], new[2], px[3]))
     img.putdata(out)
-    img.save(p)
+    save_canvas(p, img)
     payload = {"canvas": str(p), "palette_size": len(palette), "pixels_changed": changed}
     return result(payload, img, params, before)
 
@@ -343,7 +349,7 @@ async def outline_sprite(params: OutlineInput) -> ToolResult:
                 px[x, y] = (*dark, 255)
     else:
         img.paste(color, mask=ring)
-    img.save(p)
+    save_canvas(p, img)
     payload = {
         "canvas": str(p),
         "mode": params.mode.value,

@@ -45,7 +45,7 @@ class BatchInput(BaseModel):
     )
     preview_diff: bool = Field(
         default=False,
-        description="With preview=true, show only the region the whole batch changed",
+        description="Implies preview=true and shows only the region the whole batch changed",
     )
     review: bool = Field(
         default=True,
