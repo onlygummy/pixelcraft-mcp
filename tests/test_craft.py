@@ -82,6 +82,16 @@ class LintTest(unittest.TestCase):
         issues = cast(list[str], rep["issues"])
         self.assertFalse(any("budget" in issue for issue in issues))
         self.assertEqual(rep["score"], 97)
+        # A cleaned stray that was the only pixel of its color must not stay
+        # in the reported count after the fix.
+        stray = self.flat()
+        stray.putpixel((4, 4), (80, 108, 180, 255))
+        rep = lint(stray, max_colors=1, fix=True)
+        self.assertEqual(rep["fixed"], {"merged_colors": 0, "strays_cleaned": 1})
+        self.assertEqual(rep["colors"], 1)
+        issues = cast(list[str], rep["issues"])
+        self.assertFalse(any("budget" in issue for issue in issues))
+        self.assertEqual(rep["score"], 98)
 
     def test_low_contrast_speck_is_cleaned_glint_is_kept(self):
         img = self.flat()

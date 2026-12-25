@@ -188,7 +188,12 @@ def lint(img: PILImage.Image, max_colors: int = 16, fix: bool = False) -> dict[s
                 px[x, y] = (*major, px[x, y][3])
             fixed["strays_cleaned"] = len(strays)
 
-    n_colors = len(counts) - (len(merge) if fix else 0)
+    if fix:
+        # Merges and stray cleanup can each remove a color, so count the
+        # post-fix opaque palette directly instead of adjusting `counts`.
+        n_colors = len({px[x, y][:3] for y in range(h) for x in range(w) if px[x, y][3] == 255})
+    else:
+        n_colors = len(counts)
     if n_colors > max_colors:
         issues.append(
             f"{n_colors} colors, over the {max_colors} budget — snap with "
