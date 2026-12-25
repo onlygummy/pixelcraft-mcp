@@ -90,12 +90,24 @@ For a local check, `uv build` writes the sdist and wheel to `dist/`. Running
 The package lives in `src/pixelcraft_mcp/` with `tools/`, `core/`, `data/`,
 `schemas/` (input and result models, one module per tool module plus `base.py`;
 `__init__.py` re-exports every name), `preview.py` (preview rendering and the
-`ToolResult` envelope), `files.py`, `skills.py` (the `pixel-art` Agent Skill
-built from the shared guide and palette data), `app.py` (the FastMCP instance
-and `tool()` decorator), `server.py` (imports every tool module and exposes the
-ready `mcp`), `imageops.py` (typed pixel accessors `load_pixels`,
+`ToolResult` envelope), `files.py`, `skills.py` (builds the `pixel-art` Agent
+Skill with `Skill.from_files` from the packaged Markdown plus a
+`references/palettes.md` generated from `PALETTES`), `app.py` (the FastMCP
+instance and `tool()` decorator), `server.py` (imports every tool module and
+exposes the ready `mcp`), `imageops.py` (typed pixel accessors `load_pixels`,
 `load_mask_pixels`, and `color_counts`, used in place of Pillow's `load()` and
 `getpixel`), and `rig.py`.
+
+The craft guide's canonical source is Markdown packaged inside the module at
+`data/skills/pixel-art/`: `SKILL.md` (frontmatter `name` and `description`,
+then the workflow body) and `references/<topic>.md` for the 8 topics.
+`data/guides.py` loads them with `importlib.resources` and exposes
+`SKILL_NAME`, `SKILL_DESCRIPTION`, `skill_files()`, and the `GUIDES` and
+`GUIDE_TOPICS` API the `guide` tool reads; `GUIDES["workflow"]` is the
+`SKILL.md` body. Because the files live under the module root, `uv build` ships
+them in the wheel; `tests/test_packaging.py` builds a wheel and checks every
+skill Markdown file is inside with matching contents. `references/palettes.md`
+is generated at startup from `PALETTES` rather than stored as a file.
 
 ## Naming files
 

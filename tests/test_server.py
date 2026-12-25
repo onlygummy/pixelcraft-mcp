@@ -14,7 +14,7 @@ from fastmcp import Client
 from fastmcp.skills import SkillsClientExtension
 from PIL import Image, ImageDraw
 
-from pixelcraft_mcp.data.guides import GUIDES
+from pixelcraft_mcp.data.guides import GUIDE_TOPICS, GUIDES, skill_files
 from pixelcraft_mcp.data.palettes import PALETTES
 from pixelcraft_mcp.imageops import load_pixels
 from pixelcraft_mcp.server import mcp
@@ -803,18 +803,32 @@ class ReferenceAndSkillTest(unittest.TestCase):
         self.assertEqual(guide_res.content[0].text, GUIDES["workflow"])
         self.assertFalse(guide_res.is_error)
 
+    def test_skill_markdown_files_back_guide_topics(self):
+        files = skill_files()
+        self.assertTrue(files["SKILL.md"].startswith("---\nname: pixel-art\n"))
+        self.assertIn(GUIDES["workflow"], files["SKILL.md"])
+        for topic in GUIDE_TOPICS:
+            if topic == "workflow":
+                continue
+            self.assertEqual(files[f"references/{topic}.md"].strip(), GUIDES[topic])
+
     def test_skill_lists_and_reads_shared_guide_data(self):
         async def run():
             async with Client(mcp, extensions=[SkillsClientExtension()]) as client:
                 entries = await client.list_skills()
                 skill_md = await client.read_resource(f"skill://{SKILL_NAME}/SKILL.md")
-                anim_md = await client.read_resource(f"skill://{SKILL_NAME}/animation.md")
-                palettes_md = await client.read_resource(f"skill://{SKILL_NAME}/palettes.md")
+                anim_md = await client.read_resource(
+                    f"skill://{SKILL_NAME}/references/animation.md"
+                )
+                palettes_md = await client.read_resource(
+                    f"skill://{SKILL_NAME}/references/palettes.md"
+                )
                 return entries, skill_md, anim_md, palettes_md
 
         entries, skill_md, anim_md, palettes_md = asyncio.run(run())
         uris = [entry.uri for entry in entries]
         self.assertIn(f"skill://{SKILL_NAME}/SKILL.md", uris)
+        self.assertIn("name: pixel-art", skill_md[0].text)
         self.assertIn(GUIDES["workflow"].strip(), skill_md[0].text)
         self.assertIn(GUIDES["animation"].strip(), anim_md[0].text)
         for palette in PALETTES.values():

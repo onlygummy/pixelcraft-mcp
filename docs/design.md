@@ -19,11 +19,16 @@ small ones, produce good sprites: hue-shifted shading ramps, one-call
 auto-shading (form, sphere, cylinder, bevel), dithered gradients, symmetry
 mirroring, text-grid drawing and reading, curated palettes, and lint.
 
-The server sends the same workflow as MCP instructions at connect time, and
-publishes it as an Agent Skill named `pixel-art` for clients that support MCP
-Skills. The skill and the `guide` and `palettes` tools render the same `GUIDES`
-and `PALETTES` data, so they cannot drift apart; `guide` remains the
-always-available tool interface.
+The server points clients at the workflow in its MCP instructions at connect
+time, and publishes the guide as an Agent Skill named `pixel-art` for clients
+that support MCP Skills. The craft guide lives as Markdown packaged at
+`data/skills/pixel-art/`: `SKILL.md` (frontmatter `name` and `description`,
+then the workflow body) and `references/<topic>.md`. `data/guides.py` loads
+those files with `importlib.resources`; `skills.py` builds the Skill with
+`Skill.from_files` and adds `references/palettes.md` generated from
+`PALETTES`. The `guide` and `palettes` tools read the same files and data, so
+the tool and the skill cannot drift apart; `guide` remains the always-available
+tool interface.
 
 Every tool publishes a typed output schema, and data tools return matching
 `structuredContent` alongside the JSON text, so clients can read results
