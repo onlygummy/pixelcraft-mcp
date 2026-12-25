@@ -8,7 +8,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from pixelcraft_mcp import rig
-from pixelcraft_mcp.constants import MAX_DIM, MAX_FRAMES
+from pixelcraft_mcp.constants import MAX_DIM, MAX_FRAMES, MAX_SCALE
 from pixelcraft_mcp.schemas.base import ResultModel
 from pixelcraft_mcp.schemas.frames import LoopMetrics
 
@@ -112,6 +112,11 @@ class DefineRigInput(BaseModel):
     )
 
 
+class MotionExportKind(StrEnum):
+    GIF = "gif"
+    SPRITESHEET = "spritesheet"
+
+
 class RenderMotionInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
@@ -162,6 +167,38 @@ class RenderMotionInput(BaseModel):
         default=True, description="Return the rendered frames as one filmstrip image"
     )
     columns: int | None = Field(default=None, ge=1, description="Filmstrip frames per row")
+    export: MotionExportKind | None = Field(
+        default=None,
+        description="Also write the rendered frames to a file in this call: 'gif' for a "
+        "looping animation, or 'spritesheet' for a grid PNG. Omit to only write the "
+        "frame PNGs.",
+    )
+    export_path: str | None = Field(
+        default=None,
+        description="Destination for the export; omit for '<out_dir>/<prefix>.gif' (or .png). "
+        "Must end in .gif for export='gif' and .png for export='spritesheet'.",
+    )
+    duration_ms: int = Field(
+        default=100,
+        ge=20,
+        le=5000,
+        description="GIF only: time per frame in milliseconds (100-125 reads as walking speed)",
+    )
+    ping_pong: bool = Field(
+        default=False,
+        description="GIF only: play frames forward then backward for bounce/idle loops",
+    )
+    export_scale: int = Field(
+        default=1,
+        ge=1,
+        le=MAX_SCALE,
+        description="Export upscale factor (nearest-neighbor); 1 keeps true pixel size",
+    )
+    sheet_columns: int | None = Field(
+        default=None,
+        ge=1,
+        description="Spritesheet only: frames per row; omit to lay out all frames in one row",
+    )
 
 
 class MotionsInput(BaseModel):
@@ -200,6 +237,8 @@ class RenderMotionResult(ResultModel):
     loop: LoopMetrics | None = None
     unused_motion_parts: str | None = None
     preview: str | None = None
+    exported: str | None = None
+    export_kind: str | None = None
 
 
 class MotionSummary(ResultModel):

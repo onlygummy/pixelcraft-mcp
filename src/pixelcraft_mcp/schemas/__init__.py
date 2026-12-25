@@ -15,6 +15,8 @@ from pixelcraft_mcp.schemas.base import (
     Point2D,
     PreviewCanvasResult,
     ResultModel,
+    ReviewReport,
+    SuggestedOp,
 )
 from pixelcraft_mcp.schemas.batch import BatchInput, BatchOperation, BatchResult
 from pixelcraft_mcp.schemas.canvas import (
@@ -53,6 +55,8 @@ from pixelcraft_mcp.schemas.craft import (
     DrawGradientResult,
     DrawPolygonInput,
     DrawPolygonResult,
+    FinishPieceInput,
+    FinishPieceResult,
     GradientKind,
     HueMetrics,
     LightDirection,
@@ -124,6 +128,7 @@ from pixelcraft_mcp.schemas.reference import (
 from pixelcraft_mcp.schemas.rig import (
     DefineRigInput,
     DefineRigResult,
+    MotionExportKind,
     MotionsInput,
     MotionsResult,
     MotionSummary,
@@ -180,6 +185,8 @@ __all__ = [
     "ExportPngResult",
     "ExportSpritesheetInput",
     "ExportSpritesheetResult",
+    "FinishPieceInput",
+    "FinishPieceResult",
     "FloodFillInput",
     "FloodFillResult",
     "FrameDelta",
@@ -195,6 +202,7 @@ __all__ = [
     "MirrorCanvasResult",
     "MirrorDirection",
     "MirrorInput",
+    "MotionExportKind",
     "MotionSummary",
     "MotionsInput",
     "MotionsResult",
@@ -223,6 +231,7 @@ __all__ = [
     "ResizeCanvasInput",
     "ResizeCanvasResult",
     "ResultModel",
+    "ReviewReport",
     "RigPart",
     "ScaleCanvasInput",
     "ScaleCanvasResult",
@@ -238,6 +247,7 @@ __all__ = [
     "SpaaResult",
     "StyleReportInput",
     "StyleReportResult",
+    "SuggestedOp",
     "TransformCanvasResult",
     "TransformInput",
     "TransformOp",

@@ -1,11 +1,12 @@
 """Craft layer: form shading and lint. Run: python -m unittest"""
 
 import unittest
+from typing import cast
 
 from PIL import Image, ImageDraw
 
 from pixelcraft_mcp.core.color import RGBA, darken_for_outline, outline_color
-from pixelcraft_mcp.core.lint import lint
+from pixelcraft_mcp.core.lint import lint, outline_stats
 from pixelcraft_mcp.core.shading import _resolve_form_ramp, shade_form, shade_sphere
 from pixelcraft_mcp.imageops import load_pixels
 
@@ -93,6 +94,46 @@ class LintTest(unittest.TestCase):
         near = (want[0] + 3, want[1] + 2, want[2])
         self.assertEqual(outline_color(BASE[:3], [near]), near)
         self.assertEqual(outline_color(BASE[:3], [(250, 250, 250)]), want)
+
+    def test_spaa_blends_are_not_palette_colors_or_rewritten(self):
+        img = self.flat()
+        blend = (62, 91, 158, 128)  # SPAA blend close to the base color
+        img.putpixel((4, 4), blend)
+        rep = lint(img, fix=True)
+        self.assertEqual(rep["colors"], 1)
+        self.assertEqual(rep["near_duplicates"], 0)
+        self.assertEqual(img.getpixel((4, 4)), blend)
+
+    def test_partial_alpha_outside_does_not_fake_half_outline(self):
+        img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        ImageDraw.Draw(img).rectangle(
+            [2, 2, 13, 13], fill=(180, 120, 90, 255), outline=(40, 30, 40, 255)
+        )
+        before, _ = outline_stats(img)
+        self.assertIsNotNone(before)
+        self.assertGreaterEqual(before if before is not None else 0.0, 0.9)
+        # SPAA elbows outside the opaque outline carry partial alpha.
+        for x, y in ((1, 1), (14, 1), (1, 14), (14, 14), (7, 1), (8, 1)):
+            img.putpixel((x, y), (120, 100, 120, 128))
+        after, _ = outline_stats(img)
+        self.assertIsNotNone(after)
+        self.assertGreaterEqual(after if after is not None else 0.0, 0.9)
+        rep = lint(img)
+        self.assertEqual(rep["score"], 100)
+        issues = cast(list[str], rep["issues"])
+        self.assertFalse(any("outline covers" in issue for issue in issues))
+
+    def test_pointy_outline_tip_counts_as_covered(self):
+        img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        px = load_pixels(img)
+        for x, y in ((7, 3), (8, 3), (7, 4), (8, 4)):
+            px[x, y] = (233, 69, 96, 255)
+        ring = ((7, 2), (8, 2), (6, 3), (6, 4), (9, 3), (9, 4), (7, 5), (8, 5))
+        for x, y in ring:
+            px[x, y] = (93, 0, 71, 255)
+        coverage, edge = outline_stats(img)
+        self.assertEqual(edge, len(ring))
+        self.assertEqual(coverage, 1.0)
 
 
 if __name__ == "__main__":

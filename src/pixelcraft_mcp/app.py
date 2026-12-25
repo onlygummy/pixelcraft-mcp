@@ -28,7 +28,11 @@ sizing, color, shading, dithering, materials, characters, scenes, and animation.
 Use batch to send a whole drawing stage in one call; operations run in order and
 share the canvas path. Pass preview=true to see the result, or preview_diff=true
 to see only the changed region. Colors are hex (#1a1c2c), CSS names (crimson),
-or transparent. Tool failures return text starting with 'Error: '.
+or transparent. File and folder names never contain spaces: use underscores and
+name masters '<name>_<width>x<height>.png', scaled exports '<name>@<scale>x.png'.
+Pass name= to create and export tools to build these names from a friendly base
+name (spaces become '_' and the size or scale suffix is appended).
+Tool failures return text starting with 'Error: '.
 """
 
 mcp = FastMCP(

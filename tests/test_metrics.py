@@ -29,6 +29,13 @@ class PaletteMetricsTest(unittest.TestCase):
         self.assertEqual(report["near_duplicate_pairs"], 1)
         self.assertTrue(any("near-duplicate" in tip for tip in report["tips"]))
 
+    def test_spaa_blend_is_not_a_palette_color(self):
+        img = single_tone()
+        img.putpixel((0, 0), (62, 91, 158, 128))
+        report = style_report(img)
+        self.assertEqual(report["colors"], 1)
+        self.assertEqual(report["near_duplicate_pairs"], 0)
+
     def test_over_budget_is_flagged(self):
         report = style_report(single_tone(), max_colors=2)
         self.assertFalse(report["over_budget"])

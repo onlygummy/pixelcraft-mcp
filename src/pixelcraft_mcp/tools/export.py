@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
-
-from PIL import Image as PILImage
 
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.constants import MAX_FRAMES
-from pixelcraft_mcp.files import load_canvas, load_frames, resolve_canvas
-from pixelcraft_mcp.preview import ToolResult, text_result, to_gif_frame, upscaled
+from pixelcraft_mcp.exporting import write_gif, write_spritesheet
+from pixelcraft_mcp.files import check_output_path, load_canvas, load_frames, resolve_output
+from pixelcraft_mcp.preview import ToolResult, text_result, upscaled
 from pixelcraft_mcp.schemas import (
     ExportGifInput,
     ExportGifResult,
@@ -29,18 +27,29 @@ from pixelcraft_mcp.schemas import (
     title="Export Scaled PNG",
     result=ExportPngResult,
     destructive=False,
+    batch=True,
     tags={"export"},
 )
 async def export_png(params: ExportPngInput) -> ToolResult:
     """Export a canvas as an upscaled PNG with crisp nearest-neighbor pixels.
 
     The source canvas is untouched; the export is written to out_path (parent
-    directories are created). Use scale 1 for game-ready true-size assets and
-    larger scales for display or sharing. Returns JSON {"source", "exported",
-    "scale", "width", "height"}. On failure returns "Error: ...".
+    directories are created). Pass either out_path for an exact file or name
+    for a friendly base name: spaces become '_' and '@<scale>x.png' is
+    appended, e.g. name='my gem' at scale 8 gives 'my_gem@8x.png'. Omit both
+    to derive the name from the source canvas: 'test_gem_16x16.png' at scale 8
+    becomes 'test_gem@8x.png' beside it. Use scale 1 for game-ready true-size
+    assets and larger scales for display or sharing. Returns JSON {"source",
+    "exported", "scale", "width", "height"}. On failure returns "Error: ...".
     """
-    _, img, _ = load_canvas(params.path)
-    out = resolve_canvas(params.out_path, must_exist=False)
+    src_p, img, _ = load_canvas(params.path)
+    out = resolve_output(
+        params.out_path,
+        params.name,
+        source=src_p,
+        tag=f"@{params.scale}x",
+        ext=".png",
+    )
     out.parent.mkdir(parents=True, exist_ok=True)
     scaled = upscaled(img, params.scale)
     scaled.save(out)
@@ -70,43 +79,30 @@ async def export_gif(params: ExportGifInput) -> ToolResult:
     durations_ms). ping_pong=true plays forward then backward for seamless
     bounce/idle loops. Transparency is preserved as GIF binary transparency
     (alpha <= 128 becomes transparent). Source canvases are untouched.
+    Pass either out_path for an exact file or name for a friendly base name:
+    spaces become '_' and '@<scale>x.gif' is appended; omit both to derive the
+    name from the first frame. Names never contain spaces: use underscores.
     Returns JSON {"exported", "frames", "frames_played", "scale", "width",
     "height"}. On failure returns "Error: ...".
     """
-    out = resolve_canvas(params.out_path, suffix=".gif", must_exist=False)
-    if params.durations_ms is not None:
-        if len(params.durations_ms) != len(params.frame_paths):
-            raise ValueError(
-                f"durations_ms has {len(params.durations_ms)} entries but there are "
-                f"{len(params.frame_paths)} frames; provide exactly one duration per frame."
-            )
-        if any(d < 20 or d > 5000 for d in params.durations_ms):
-            raise ValueError("each entry in durations_ms must be between 20 and 5000 milliseconds.")
-    frames = [upscaled(f, params.scale) for f in load_frames(params.frame_paths)]
-    order = list(range(len(frames)))
-    if params.ping_pong and len(frames) > 2:
-        order += list(range(len(frames) - 2, 0, -1))
-    per_frame = params.durations_ms or [params.duration_ms] * len(frames)
-    gif_frames = [to_gif_frame(frames[i]) for i in order]
-    out.parent.mkdir(parents=True, exist_ok=True)
-    gif_frames[0].save(
-        out,
-        save_all=True,
-        append_images=gif_frames[1:],
-        duration=[per_frame[i] for i in order],
-        loop=0,
-        disposal=2,
-        transparency=255,
+    frames = load_frames(params.frame_paths)
+    first = Path(params.frame_paths[0]).expanduser()
+    out = resolve_output(
+        params.out_path,
+        params.name,
+        source=first,
+        tag=f"@{params.scale}x",
+        ext=".gif",
     )
     return text_result(
-        {
-            "exported": str(out),
-            "frames": len(frames),
-            "frames_played": len(order),
-            "scale": params.scale,
-            "width": frames[0].width,
-            "height": frames[0].height,
-        }
+        write_gif(
+            frames,
+            out,
+            duration_ms=params.duration_ms,
+            durations_ms=params.durations_ms,
+            ping_pong=params.ping_pong,
+            scale=params.scale,
+        )
     )
 
 
@@ -123,32 +119,23 @@ async def export_spritesheet(params: ExportSpritesheetInput) -> ToolResult:
 
     Frames are placed left-to-right, top-to-bottom, `columns` per row (all in
     one row if omitted), with no padding — ideal for game engines. Source
-    canvases are untouched. Returns JSON {"exported", "frames", "columns",
-    "rows", "frame_width", "frame_height", "width", "height"}. On failure
-    returns "Error: ...".
+    canvases are untouched. Pass either out_path for an exact file or name for
+    a friendly base name: spaces become '_' and '_sheet.png' is appended; omit
+    both to derive the name from the first frame. Names never contain spaces:
+    use underscores. Returns JSON {"exported", "frames", "columns", "rows",
+    "frame_width", "frame_height", "width", "height"}. On failure returns
+    "Error: ...".
     """
-    out = resolve_canvas(params.out_path, must_exist=False)
     frames = load_frames(params.frame_paths)
-    fw, fh = frames[0].size
-    cols = min(params.columns or len(frames), len(frames))
-    rows = math.ceil(len(frames) / cols)
-    sheet = PILImage.new("RGBA", (fw * cols, fh * rows), (0, 0, 0, 0))
-    for i, frame in enumerate(frames):
-        sheet.paste(frame, ((i % cols) * fw, (i // cols) * fh))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    sheet.save(out)
-    return text_result(
-        {
-            "exported": str(out),
-            "frames": len(frames),
-            "columns": cols,
-            "rows": rows,
-            "frame_width": fw,
-            "frame_height": fh,
-            "width": sheet.width,
-            "height": sheet.height,
-        }
+    first = Path(params.frame_paths[0]).expanduser()
+    out = resolve_output(
+        params.out_path,
+        params.name,
+        source=first,
+        tag="_sheet",
+        ext=".png",
     )
+    return text_result(write_spritesheet(frames, out, columns=params.columns))
 
 
 @tool(
@@ -184,6 +171,7 @@ async def slice_spritesheet(params: SliceSpritesheetInput) -> ToolResult:
             "Check the frame size — it is probably smaller than the sheet's real tiles."
         )
     out_dir = Path(params.out_dir).expanduser()
+    check_output_path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[str] = []
     skipped = 0

@@ -96,3 +96,36 @@ and `tool()` decorator), `server.py` (imports every tool module and exposes the
 ready `mcp`), `imageops.py` (typed pixel accessors `load_pixels`,
 `load_mask_pixels`, and `color_counts`, used in place of Pillow's `load()` and
 `getpixel`), and `rig.py`.
+
+## Naming files
+
+Use these rules for every file and directory name in the repo:
+
+- No file or directory name contains a space, in any extension. Use `_` instead,
+  for example `sprite_rig.json` or `walk_cycle.gif`.
+- A pixel art master (the true-size canvas) is named
+  `<name>_<width>x<height>.<ext>`, for example `test_gem_16x16.png` or
+  `hero_32x32.png`.
+- A scaled export is named `<name>@<n>x.<ext>`, where `n` is the upscale factor
+  and matches the `scale` or `export_scale` parameter, for example
+  `test_gem@8x.png`.
+
+`@` is reserved for scale factors, so master names never use it for dimensions.
+
+Tools can build these names from a friendly base name. Pass `name` (or
+`export_name` on `finish_piece`) and `files.named_output` turns whitespace in
+every component into `_`, then appends the tag before the extension:
+`create_canvas` adds `_<width>x<height>`, `export_png` and `export_gif` add
+`@<scale>x` (`.png` or `.gif`), `finish_piece` adds `@<export_scale>x.png`,
+and `export_spritesheet` adds `_sheet`. So `name='my hero'` gives `my_hero_32x32.png` at 32x32 and
+`my_hero@8x.png` at scale 8. Pass either a path or a name, not both. A name
+without a folder lands next to the source canvas or first frame. With neither,
+an export derives the base name from the source or first frame, with any
+`_<w>x<h>` master suffix removed.
+
+The tools enforce the no-whitespace rule. An output path, and every missing
+parent directory the call would create, is checked by `files.check_output_path`;
+reading an existing file checks only the file name through `files.check_name`.
+A whitespace name raises `ValueError` with `Name '<name>' contains whitespace.
+Use '_' instead of spaces in file and directory names, for example
+'test_gem_16x16.png'.`

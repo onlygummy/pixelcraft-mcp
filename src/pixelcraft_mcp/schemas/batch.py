@@ -47,6 +47,11 @@ class BatchInput(BaseModel):
         default=False,
         description="With preview=true, show only the region the whole batch changed",
     )
+    review: bool = Field(
+        default=True,
+        description="Include a compact quality review of the final canvas: lint score, color "
+        "count, issues, and ready-to-run fix operations. Set false to skip it.",
+    )
 
 
 # ---------------------------------------------------------------------------

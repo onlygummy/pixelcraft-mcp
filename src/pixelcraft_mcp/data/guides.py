@@ -10,6 +10,10 @@ STAGE 0 — SIZE & PLAN.
   Pick canvas size from the sizing guide (guide topic='sizing').
   Decide ONE light direction now (default 'top_left') and write it in your plan.
   List the 2-4 materials in the subject (skin, metal, cloth, glass...).
+  Name files with underscores, never spaces: master canvas
+  '<name>_<width>x<height>.png', scaled export '<name>@<scale>x.png'.
+  Pass name= to create_canvas, finish_piece, and the export tools to build
+  those names from a friendly base name automatically.
 
 STAGE 1 — PALETTE FIRST.
   One build_ramp call per material (5 steps; 7 for the hero material).

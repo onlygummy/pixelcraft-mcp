@@ -6,7 +6,7 @@ from typing import Any
 
 from PIL import ImageDraw
 
-from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.app import BATCH_OPS, tool
 from pixelcraft_mcp.constants import MAX_DIM
 from pixelcraft_mcp.core.color import build_ramp as build_color_ramp
 from pixelcraft_mcp.core.color import color_hex, parse_color
@@ -26,10 +26,11 @@ from pixelcraft_mcp.core.shading import (
     shade_sphere,
 )
 from pixelcraft_mcp.core.spaa import apply_spaa as apply_subpixel_aa
-from pixelcraft_mcp.files import load_canvas
+from pixelcraft_mcp.files import load_canvas, resolve_output
 from pixelcraft_mcp.imageops import load_pixels
 from pixelcraft_mcp.preview import ToolResult, result, text_result
 from pixelcraft_mcp.schemas import (
+    ApplyPaletteInput,
     AsciiViewInput,
     BuildRampInput,
     BuildRampResult,
@@ -39,11 +40,15 @@ from pixelcraft_mcp.schemas import (
     DrawGradientResult,
     DrawPolygonInput,
     DrawPolygonResult,
+    ExportPngInput,
+    FinishPieceInput,
+    FinishPieceResult,
     LintInput,
     LintResult,
     MirrorCanvasResult,
     MirrorDirection,
     MirrorInput,
+    OutlineInput,
     PaintGridInput,
     PaintGridResult,
     ShadeMode,
@@ -486,7 +491,8 @@ async def lint(params: LintInput) -> ToolResult:
         img.save(p)
         report["score_after"] = lint_image(img.copy(), params.max_colors)["score"]
     payload = {"canvas": str(p), **report}
-    return result(payload, img, params, before)
+    # The payload already is the lint report; skip the embedded review.
+    return result(payload, img, params, before, review=False)
 
 
 @tool(
@@ -496,6 +502,7 @@ async def lint(params: LintInput) -> ToolResult:
     result=StyleReportResult,
     read_only=True,
     destructive=False,
+    batch=True,
     tags={"craft", "inspection"},
 )
 async def style_report(params: StyleReportInput) -> ToolResult:
@@ -516,3 +523,83 @@ async def style_report(params: StyleReportInput) -> ToolResult:
     p, img, _ = load_canvas(params.path)
     payload = {"canvas": str(p), **measure_style(img, params.max_colors)}
     return text_result(payload)
+
+
+async def _run_op(name: str, params: Any) -> None:
+    """Run another batch-eligible op and discard its envelope.
+
+    finish_piece is a preset over existing tools, so it reuses their exact
+    behaviour instead of duplicating the pixel logic.
+    """
+    await BATCH_OPS[name][1](params)
+
+
+@tool(
+    "finish_piece",
+    FinishPieceInput,
+    title="Finish Piece",
+    result=FinishPieceResult,
+    batch=True,
+    idempotent=False,
+    tags={"craft", "drawing"},
+)
+async def finish_piece(params: FinishPieceInput) -> ToolResult:
+    """Finish a piece in one call: palette snap, outline, safe lint fix, SPAA,
+    and export — the closing pass without a round trip per step.
+
+    Steps run in the order that keeps pixels clean: optional palette snap,
+    optional 1px outline, lint fix (merges near-duplicate colors and cleans
+    stray specks), optional SPAA, then optional PNG export. Order matters:
+    snapping before outlining keeps the outline color exact, and lint fixing
+    before SPAA keeps the anti-aliased edge pixels from being merged away.
+    Every step is opt-in except lint_fix; the response lists what ran in
+    `applied`.
+
+    Export takes either export_path for an exact file or export_name for a
+    friendly base name: spaces become '_' and '@<export_scale>x.png' is
+    appended, e.g. export_name='my gem' at scale 8 gives 'my_gem@8x.png' next
+    to the canvas.
+
+    Example: outline='selective', lint_fix=true, spaa=true,
+    export_name='my gem'. Returns JSON {"canvas", "applied", "exported"?,
+    "review"?}; `review` is the compact lint summary of the finished canvas
+    unless review=false. Plus a rendered image when preview=true. On failure
+    returns "Error: ...".
+    """
+    p, _, before = load_canvas(params.path)
+    applied: list[str] = []
+    if params.palette is not None:
+        await _run_op("apply_palette", ApplyPaletteInput(path=str(p), palette=params.palette))
+        applied.append("palette")
+    if params.outline is not None:
+        await _run_op(
+            "outline_sprite",
+            OutlineInput(path=str(p), mode=params.outline, color=params.outline_color),
+        )
+        applied.append("outline")
+    if params.lint_fix:
+        await _run_op("lint", LintInput(path=str(p), max_colors=params.max_colors, fix=True))
+        applied.append("lint")
+    if params.spaa:
+        await _run_op("apply_spaa", SpaaInput(path=str(p), strength=params.spaa_strength))
+        applied.append("spaa")
+    exported: str | None = None
+    if params.export_path is not None or params.export_name is not None:
+        target = resolve_output(
+            params.export_path,
+            params.export_name,
+            source=p,
+            tag=f"@{params.export_scale}x",
+            ext=".png",
+        )
+        await _run_op(
+            "export_png",
+            ExportPngInput(path=str(p), out_path=str(target), scale=params.export_scale),
+        )
+        exported = str(target)
+        applied.append("export")
+    _, img, _ = load_canvas(params.path)
+    payload: dict[str, Any] = {"canvas": str(p), "applied": applied}
+    if exported is not None:
+        payload["exported"] = exported
+    return result(payload, img, params, before)
