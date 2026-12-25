@@ -59,12 +59,14 @@ uv run ty check
 
 ## Build and publish
 
-Publishing runs when you push a version tag. `.github/workflows/publish.yml`
-builds the sdist and wheel with `uv build`, uploads them to PyPI with
-`uv publish` through PyPI Trusted Publishing (no token), and creates the
-GitHub release. A final `registry` job publishes `server.json` to the Official
-MCP Registry with `mcp-publisher`, pinned via `MCP_PUBLISHER_VERSION` and
-verified with cosign, and logs in with GitHub OIDC (no token).
+Publishing runs when you push a version tag. In `.github/workflows/publish.yml`,
+the `build` job checks the tag against the version, runs the test suite
+(`uv run --locked python -m unittest discover -s tests`), builds the sdist and
+wheel with `uv build`, and uploads `dist/`; `publish` runs `uv publish` through
+PyPI Trusted Publishing (no token) and creates the GitHub release. A final
+`registry` job publishes `server.json` to the Official MCP Registry with
+`mcp-publisher`, pinned via `MCP_PUBLISHER_VERSION` and verified with cosign,
+and logs in with GitHub OIDC (no token).
 
 The tag must match the version in `pyproject.toml`: `v` followed by
 `uv version --short`. If they differ, the workflow fails before it builds.
@@ -80,8 +82,21 @@ package name and version (`tests/test_packaging.py` checks this).
 
 ### Publish a version
 
-Replace `VERSION` with the version in `pyproject.toml` (for example, `0.0.1`
-gives the tag `v0.0.1`):
+Before you tag a release:
+
+1. Bump the version in `pyproject.toml` and in both `version` fields of
+   `server.json`.
+2. Refresh `uv.lock`, for example with `uv lock` or `uv version VERSION`.
+3. Update the version note in `AGENTS.md`.
+4. Run the tests. `tests/test_packaging.py` enforces that `server.json` matches
+   `pyproject.toml`:
+
+   ```bash
+   uv run python -m unittest discover -s tests
+   ```
+
+Then tag and push. Replace `VERSION` with the version in `pyproject.toml` (for
+example, `0.0.1` gives the tag `v0.0.1`):
 
 ```bash
 git tag "vVERSION"
@@ -147,3 +162,9 @@ reading an existing file checks only the file name through `files.check_name`.
 A whitespace name raises `ValueError` with `Name '<name>' contains whitespace.
 Use '_' instead of spaces in file and directory names, for example
 'test_gem_16x16.png'.`
+
+When the user has not chosen where files go, the default work-folder layout
+puts the master, scaled exports, spritesheet, and rig JSON in the work folder
+root and frame PNGs in `frames/` beside the master, or `<name>_frames/` when
+one folder holds several pieces. Explicit user paths always win. See
+[Work folder layout](design.md#work-folder-layout).

@@ -7,12 +7,12 @@
     "url": "https://github.com/onlygummy/pixelcraft-mcp",
     "source": "github"
   },
-  "version": "0.0.3",
+  "version": "0.0.4",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "pixelcraft-mcp",
-      "version": "0.0.3",
+      "version": "0.0.4",
       "runtimeHint": "uvx",
       "transport": { "type": "stdio" }
     }

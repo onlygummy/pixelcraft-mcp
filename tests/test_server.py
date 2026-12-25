@@ -882,6 +882,7 @@ class ReferenceAndSkillTest(unittest.TestCase):
         self.assertEqual(len(pal_res.structured_content["palettes"]), len(PALETTES))
         guide_res = call("guide", {"topic": "workflow"})
         self.assertEqual(guide_res.content[0].text, GUIDES["workflow"])
+        self.assertIn("frames/", GUIDES["workflow"])
         self.assertFalse(guide_res.is_error)
 
     def test_skill_markdown_files_back_guide_topics(self):
