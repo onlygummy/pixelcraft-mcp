@@ -38,6 +38,13 @@ async def _create(client, canvas: Path, w: int, h: int) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Module-global current scenario (used by run_animation_bob to stash frame paths)
+# ---------------------------------------------------------------------------
+
+_CURRENT_SCENARIO: Scenario | None = None
+
+
+# ---------------------------------------------------------------------------
 # Scenarios
 # ---------------------------------------------------------------------------
 
@@ -314,9 +321,6 @@ async def run_animation_bob(client, d: Path) -> Path:
     if scen is not None:
         scen.frame_paths = list(frame_paths)
     return canvas
-
-
-_CURRENT_SCENARIO: Scenario | None = None
 
 
 def build_scenarios() -> list[Scenario]:
