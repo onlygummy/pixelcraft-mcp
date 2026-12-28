@@ -28,7 +28,9 @@ class BatchOperation(BaseModel):
 class BatchInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    path: str = Field(..., description="Canvas every operation applies to; must end in .png")
+    path: str = Field(
+        ..., description="Master .pixelcraft project or legacy .png path shared by all operations"
+    )
     operations: list[BatchOperation] = Field(
         ...,
         min_length=1,

@@ -45,7 +45,7 @@ tool schemas; the tools follow from that:
   changed, roughly 90% fewer image tokens while iterating; it falls back to the
   full canvas when the change is large.
 - High-level tools are preferred over pixel lists.
-- `canvas_info` takes `top_n` to trim its palette report.
+- `inspect_canvas` takes `top_n` to trim its palette report.
 
 Client-side settings help too: prompt caching (the visible tool list is a
 stable prefix and caches well) and per-session tool allow-listing. Tool
@@ -57,7 +57,7 @@ draw well.
 
 MCP clients send the whole visible tool list on every request. In the
 original 42-tool measurement, the full list took 134,733 characters (about 34k
-tokens). The server now registers 46 tools and `app.py` attaches FastMCP's
+tokens). The server now registers 48 tools and `app.py` attaches FastMCP's
 `BM25SearchTransform(max_results=5, always_visible=CORE_TOOLS,
 search_result_serializer=serialize_tools_for_output_markdown)`. `CORE_TOOLS`
 names 13 always-visible workflow tools; with the transform's synthetic

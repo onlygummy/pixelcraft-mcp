@@ -23,9 +23,8 @@ class CreateCanvasInput(BaseModel):
 
     path: str | None = Field(
         default=None,
-        description="Exact output path ending in .png (prefer absolute paths). Pass either "
-        "path or name; names cannot contain spaces. When the user has not chosen a folder, "
-        "put the master in the work folder root.",
+        description="Exact output path ending in .pixelcraft for a project or .png for a loose canvas. "
+        "Pass either path or name; names cannot contain spaces.",
     )
     name: str | None = Field(
         default=None,
@@ -124,7 +123,7 @@ class TransformInput(CanvasOp):
 class ViewInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    path: str = Field(..., description="Canvas file path ending in .png")
+    path: str = Field(..., description="Master .pixelcraft project or legacy .png path")
     scale: int | None = Field(
         default=None,
         ge=1,
@@ -141,7 +140,7 @@ class ViewInput(BaseModel):
 class InfoInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    path: str = Field(..., description="Canvas file path ending in .png")
+    path: str = Field(..., description="Master .pixelcraft project or legacy .png path")
     top_n: int = Field(
         default=8,
         ge=1,

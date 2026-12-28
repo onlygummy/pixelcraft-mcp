@@ -8,9 +8,9 @@
 [![pixelcraft-mcp MCP server on Glama](https://glama.ai/mcp/servers/onlygummy/pixelcraft-mcp/badges/score.svg)](https://glama.ai/mcp/servers/onlygummy/pixelcraft-mcp)
 
 `pixelcraft-mcp` is a local MCP server for creating pixel art with an AI model.
-Canvases are ordinary PNG files on disk, edited with Pillow; one canvas pixel
-is one image pixel, and exports upscale with nearest-neighbor so pixels stay
-crisp. No paid software or external apps are needed.
+New artwork uses a .pixelcraft project with a true-size PNG master inside.
+Pillow edits the canvas and nearest-neighbor export keeps pixels crisp.
+Legacy loose PNG workflows are also supported.
 
 The tools encode pixel-art craft, so models, including small ones, can produce
 good sprites: hue-shifted shading ramps, one-call auto-shading, dithered
@@ -68,9 +68,17 @@ Or add it to any MCP client config:
 
 The examples use `@latest`, which selects the newest release. To pin a release, name a version after `@`, for example `uvx pixelcraft-mcp@0.0.1`.
 
+## Pixelcraft projects
+
+Use `render_sprite` with `recipe={"material":"gold"}` and `name="gold sword"`
+to create `gold_sword.pixelcraft`. The project stores the master and recipe
+together. Inspect and edit the same path, then export PNG, GIF, or a spritesheet
+when needed. Custom artwork can start with `create_canvas` and a .pixelcraft
+path; existing loose assets can be copied into a project with `import_project`.
+
 ## Docs
 
-- [Tools](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/tools.md): all 46 tools by group, tool discovery (13 core tools listed, the rest found with `search_tools`), and shared conventions
+- [Tools](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/tools.md): all 48 tools by group, tool discovery (13 core tools listed, the rest found with `search_tools`), and shared conventions
 - [Animation](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/animation.md): rig one drawing and render a motion cycle
 - [Design](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/design.md): why the server is built this way, work folder layout, and token cost
 - [Developing](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/developing.md): run from source, test, and publish

@@ -23,9 +23,9 @@ from pixelcraft_mcp.preview import review_canvas
 from pixelcraft_mcp.server import mcp
 from pixelcraft_mcp.skills import SKILL_NAME
 
-EXPECTED_TOOL_COUNT = 46
+EXPECTED_TOOL_COUNT = 48
 EXPECTED_VISIBLE_TOOL_COUNT = len(CORE_TOOLS) + 2
-EXPECTED_OUTPUT_SCHEMA_TOOLS = 46
+EXPECTED_OUTPUT_SCHEMA_TOOLS = 48
 CAPABILITY_TAGS = {
     "craft",
     "drawing",
@@ -267,12 +267,11 @@ class ToolSurfaceTest(unittest.TestCase):
             self.assertIn('"width": 4', body)
             self.assertTrue(canvas.exists())
 
-    def test_search_finds_unified_drawing_and_inspection(self):
+    def test_search_finds_unified_drawing(self):
         queries = {
             "draw a rectangle": "draw_shape",
             "draw an ellipse": "draw_shape",
             "draw a Bézier curve": "draw_shape",
-            "inspect canvas palette and preview": "inspect_canvas",
         }
         for query, name in queries.items():
             with self.subTest(query=query):
@@ -350,7 +349,8 @@ class ToolSurfaceTest(unittest.TestCase):
         self.assertIn("batch", instructions)
         self.assertIn("search_tools", instructions)
         self.assertIn("underscores", instructions)
-        self.assertIn("work folder", instructions)
+        self.assertIn(".pixelcraft project", instructions)
+        self.assertIn("import_project", instructions)
         self.assertEqual(info.name, "pixelcraft_mcp")
         self.assertIn("pixel art", info.description.lower())
         self.assertEqual(info.website_url, "https://github.com/onlygummy/pixelcraft-mcp")

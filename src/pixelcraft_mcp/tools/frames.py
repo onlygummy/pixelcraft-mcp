@@ -10,10 +10,12 @@ from PIL import Image as PILImage
 from PIL import ImageChops
 
 from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.constants import MAX_FILMSTRIP_FRAMES
 from pixelcraft_mcp.core import motion
 from pixelcraft_mcp.core.color import color_hex, outline_color, parse_color
 from pixelcraft_mcp.files import (
     canvas_pixels,
+    load_animation_frames,
     load_canvas,
     load_frames,
     resolve_canvas,
@@ -418,15 +420,17 @@ async def view_frames(params: ViewFramesInput) -> ToolResult:
     disk. Returns a text summary naming each frame position plus the rendered
     image. On failure returns "Error: ...".
     """
-    frames = load_frames(params.frame_paths)
+    frames, labels, _ = load_animation_frames(
+        params.project, params.frame_paths, max_frames=MAX_FILMSTRIP_FRAMES
+    )
     sheet, scale, cols = filmstrip(frames, params.columns, params.scale)
     payload = {
-        "frame_paths": list(params.frame_paths),
+        "frame_paths": params.frame_paths or [],
         "frames": len(frames),
         "scale": scale,
         "columns": cols,
     }
-    order = " | ".join(f"{i + 1}: {Path(fp).name}" for i, fp in enumerate(params.frame_paths))
+    order = " | ".join(f"{i + 1}: {Path(fp).name}" for i, fp in enumerate(labels))
     summary = f"{len(frames)} frames at {scale}x, {cols} per row — {order}"
     return image_result(payload, summary, Image(data=png_bytes(sheet), format="png"))
 
@@ -454,8 +458,10 @@ async def check_loop(params: CheckLoopInput) -> ToolResult:
     Returns JSON {"frames", "frame_size", "loop"}; plus a filmstrip image when
     preview=true. On failure returns "Error: ...".
     """
-    frames = load_frames(params.frame_paths)
-    labels = [Path(fp).name for fp in params.frame_paths]
+    frames, labels, _ = load_animation_frames(params.project, params.frame_paths)
+    if len(frames) < 2:
+        raise ValueError("Loop inspection requires at least two frames.")
+    labels = [Path(fp).name for fp in labels]
     payload: dict = {
         "frames": len(frames),
         "frame_size": f"{frames[0].width}x{frames[0].height}",

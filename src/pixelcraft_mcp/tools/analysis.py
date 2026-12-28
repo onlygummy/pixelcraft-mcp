@@ -7,8 +7,9 @@ from PIL import Image
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.constants import MAX_DIM
 from pixelcraft_mcp.core.analysis import alignment, bounds, compare, occupancy
-from pixelcraft_mcp.files import load_canvas
+from pixelcraft_mcp.files import load_canvas, project_path
 from pixelcraft_mcp.preview import ToolResult, text_result
+from pixelcraft_mcp.projects import read_animation
 from pixelcraft_mcp.schemas import (
     CompareCanvasInput,
     CompareCanvasResult,
@@ -66,19 +67,28 @@ async def plan_frame_alignment(params: PlanFrameAlignmentInput) -> ToolResult:
     Integer centers round toward the top or left. Targets default to the first
     nonblank frame. Override target_x or target_y for an explicit pixel
     coordinate. Blank frames have null offsets. Report the exact count of
-    visible pixels clipped by each proposed shift. This tool only reads PNGs.
+    visible pixels clipped by each proposed shift. Pass project for embedded
+    frames or frame_paths for loose PNGs. The project is not modified.
     """
     target_x, target_y = params.target_x, params.target_y
     frames = []
-    for frame_path in params.frame_paths:
-        path, img, _ = load_canvas(frame_path)
+    project = project_path(params.project, must_exist=True) if params.project is not None else None
+    if project is not None:
+        images, _ = read_animation(project)
+        sources = ((project, img, None) for img in images)
+    else:
+        sources = (load_canvas(path) for path in params.frame_paths or [])
+    for index, (path, img, _) in enumerate(sources):
+        frame: dict[str, str | int] = {"canvas": str(path)}
+        if project is not None:
+            frame["frame_index"] = index
         check_analysis_size(img)
         mask = occupancy(img, params.alpha_min)
         box = mask.getbbox()
         if box is None:
             frames.append(
                 {
-                    "canvas": str(path),
+                    **frame,
                     "bounds": None,
                     "dx": None,
                     "dy": None,
@@ -100,11 +110,17 @@ async def plan_frame_alignment(params: PlanFrameAlignmentInput) -> ToolResult:
         assert visible_box is not None
         frames.append(
             {
-                "canvas": str(path),
+                **frame,
                 "bounds": bounds(box),
                 **alignment(visible, visible_box, dx, target_y - y),
             }
         )
-    return text_result(
-        {"anchor": params.anchor, "target_x": target_x, "target_y": target_y, "frames": frames}
-    )
+    payload = {
+        "anchor": params.anchor,
+        "target_x": target_x,
+        "target_y": target_y,
+        "frames": frames,
+    }
+    if project is not None:
+        payload["project"] = str(project)
+    return text_result(payload)

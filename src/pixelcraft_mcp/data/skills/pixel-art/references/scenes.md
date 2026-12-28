@@ -7,4 +7,4 @@ A scene is 3 flat layers plus consistent light, not a photo.
 3. Sun or key light: declare its position; it tints everything's highlight ramp warm (raise `hue_shift_deg` to about 25 when building ramps for a sunny scene); shadows share one cool color. Cast shadows all point the same way, opposite the sun, hugging the ground plane.
 4. The subject gets the scene's strongest value contrast and sharpest outline; background objects get no outline and 2-3 colors each.
 5. Ground: horizontal texture bands getting sparser with distance; anchor every standing object with a contact shadow.
-6. Readability check: call `view_canvas` and squint; if the subject does not pop instantly, darken the background or brighten the subject's rim.
+6. Readability check: call `inspect_canvas` and squint; if the subject does not pop instantly, darken the background or brighten the subject's rim.

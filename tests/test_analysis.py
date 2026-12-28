@@ -194,12 +194,6 @@ class PixelAnalysisTest(unittest.TestCase):
         path = self.png("proxy", (4, 4), {(1, 1): (0, 0, 0, 255)})
         cases = [
             (
-                "inspect_canvas",
-                "inspect connected components sprite sheet regions tile seams",
-                {"path": path, "image": False, "components": True},
-                '"components"',
-            ),
-            (
                 "compare_canvas",
                 "compare changed pixels before after",
                 {"before": path, "after": path},

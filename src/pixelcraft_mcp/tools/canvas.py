@@ -18,6 +18,7 @@ from pixelcraft_mcp.files import (
 )
 from pixelcraft_mcp.imageops import load_pixels
 from pixelcraft_mcp.preview import ToolResult, result
+from pixelcraft_mcp.projects import PROJECT_SUFFIX, is_project
 from pixelcraft_mcp.schemas import (
     _TRANSPOSE,
     CreateCanvasInput,
@@ -50,25 +51,27 @@ from pixelcraft_mcp.schemas import (
     tags={"drawing", "canvas"},
 )
 async def create_canvas(params: CreateCanvasInput) -> ToolResult:
-    """Create a new pixel art canvas saved as a PNG file.
+    """Create a new pixel art master in a .pixelcraft project or a loose PNG.
 
     The canvas is true-size (one canvas pixel = one image pixel); keep sprites
     small (e.g. 16x16, 32x32, 64x64) and upscale later with export_png.
     Parent directories are created automatically. Refuses to replace an
-    existing file unless overwrite=true. Pass either path for an exact file or
-    name for a friendly base name: spaces become '_' and the size is appended,
+    existing file unless overwrite=true. Recreating a project clears its
+    prior recipe, rig, and animation. Use .pixelcraft for the new project
+    or pass a .png path or legacy name for loose output. Spaces become '_' and the size is appended,
     e.g. name='my hero' at 32x32 gives 'my_hero_32x32.png'. Names never
     contain spaces; use underscores and include the size.
 
     Returns: JSON {"canvas", "width", "height", "background"}; plus a rendered
     image of the canvas when preview=true. On failure returns "Error: ...".
     """
+    ext = PROJECT_SUFFIX if params.path and is_project(params.path) else ".png"
     p = resolve_output(
         params.path,
         params.name,
         source=None,
         tag=f"_{params.width}x{params.height}",
-        ext=".png",
+        ext=ext,
     )
     if canvas_exists(p) and not params.overwrite:
         raise ValueError(
@@ -77,7 +80,7 @@ async def create_canvas(params: CreateCanvasInput) -> ToolResult:
     bg = parse_color(params.background)
     img = PILImage.new("RGBA", (params.width, params.height), bg)
     p.parent.mkdir(parents=True, exist_ok=True)
-    save_canvas(p, img)
+    save_canvas(p, img, replace_project=True)
     payload = {
         "canvas": str(p),
         "width": params.width,

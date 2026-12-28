@@ -137,7 +137,13 @@ from pixelcraft_mcp.schemas.frames import (
     ViewFramesInput,
     ViewFramesResult,
 )
-from pixelcraft_mcp.schemas.inspection import InspectCanvasInput, InspectCanvasResult
+from pixelcraft_mcp.schemas.inspection import (
+    InspectCanvasInput,
+    InspectCanvasResult,
+    ProjectSummary,
+)
+from pixelcraft_mcp.schemas.projects import AnimationSource, ImportProjectInput, ImportProjectResult
+from pixelcraft_mcp.schemas.recipes import RenderSpriteInput, RenderSpriteResult, SpriteRecipe
 from pixelcraft_mcp.schemas.reference import (
     GuideInput,
     PalettesInput,
@@ -163,6 +169,7 @@ __all__ = [
     "_TRANSPOSE",
     "AlignmentFrame",
     "Anchor",
+    "AnimationSource",
     "ApplyPaletteInput",
     "ApplyPaletteResult",
     "AsciiRegion",
@@ -223,6 +230,8 @@ __all__ = [
     "GradientKind",
     "GuideInput",
     "HueMetrics",
+    "ImportProjectInput",
+    "ImportProjectResult",
     "InfoInput",
     "InspectCanvasInput",
     "InspectCanvasResult",
@@ -259,9 +268,12 @@ __all__ = [
     "PlanFrameAlignmentResult",
     "Point2D",
     "PreviewCanvasResult",
+    "ProjectSummary",
     "RampMetrics",
     "RenderMotionInput",
     "RenderMotionResult",
+    "RenderSpriteInput",
+    "RenderSpriteResult",
     "ReplaceColorInput",
     "ReplaceColorResult",
     "ResizeCanvasInput",
@@ -283,6 +295,7 @@ __all__ = [
     "SliceSpritesheetResult",
     "SpaaInput",
     "SpaaResult",
+    "SpriteRecipe",
     "StyleReportInput",
     "StyleReportResult",
     "SuggestedOp",

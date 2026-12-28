@@ -6,8 +6,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from pixelcraft_mcp.constants import MAX_DIM, MAX_FRAMES
+from pixelcraft_mcp.constants import MAX_DIM
 from pixelcraft_mcp.schemas.base import ResultModel
+from pixelcraft_mcp.schemas.projects import AnimationSource
 
 
 class PixelBounds(ResultModel):
@@ -93,10 +94,7 @@ class CompareCanvasResult(ResultModel):
     samples: list[PixelChange]
 
 
-class PlanFrameAlignmentInput(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
-    frame_paths: list[str] = Field(min_length=1, max_length=MAX_FRAMES)
+class PlanFrameAlignmentInput(AnimationSource):
     anchor: Literal["ground", "center"] = Field(
         default="ground",
         description="Ground aligns only Y by default; center aligns X and Y. Both use the alpha bounds.",
@@ -118,6 +116,7 @@ class PlanFrameAlignmentInput(BaseModel):
 
 class AlignmentFrame(ResultModel):
     canvas: str
+    frame_index: int | None = None
     bounds: PixelBounds | None
     dx: int | None
     dy: int | None
@@ -125,6 +124,7 @@ class AlignmentFrame(ResultModel):
 
 
 class PlanFrameAlignmentResult(ResultModel):
+    project: str | None = None
     anchor: Literal["ground", "center"]
     target_x: int | None
     target_y: int | None

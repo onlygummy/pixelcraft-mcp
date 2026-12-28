@@ -13,8 +13,10 @@ from pixelcraft_mcp.schemas.analysis import (
     SymmetryReport,
     TileSeamReport,
 )
+from pixelcraft_mcp.schemas.base import ResultModel
 from pixelcraft_mcp.schemas.canvas import CanvasInfoResult, InfoInput, ViewInput
 from pixelcraft_mcp.schemas.craft import AsciiRegion
+from pixelcraft_mcp.schemas.recipes import SpriteRecipe
 
 
 class InspectCanvasInput(ViewInput, InfoInput):
@@ -49,7 +51,15 @@ class InspectCanvasInput(ViewInput, InfoInput):
     )
 
 
+class ProjectSummary(ResultModel):
+    version: int
+    recipe: SpriteRecipe | None = None
+    has_rig: bool
+    frames: int
+
+
 class InspectCanvasResult(CanvasInfoResult):
+    project: ProjectSummary | None = None
     scale: int | None = None
     grid: bool | None = None
     ascii: str | None = None
