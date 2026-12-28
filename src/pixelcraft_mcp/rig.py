@@ -9,8 +9,8 @@ Limbs swing rather than slide. Each part has a pivot (its joint) and may have a
 parent, so a shin hangs from its thigh and a hand from its forearm: rotating
 the thigh carries the shin with it (forward kinematics). Rotation uses
 RotSprite — the source is upscaled 8x with Scale2x, which keeps edges sharp,
-then sampled back down at the new angle — so a rotated limb is still made of
-the drawn palette and keeps a clean silhouette instead of resampled mush.
+then rasterized by subpixel coverage at the new angle. This stabilizes the
+silhouette while reusing colors from the drawn palette.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from PIL import ImageDraw, ImageFont
 from pixelcraft_mcp.core.color import RGBA
 from pixelcraft_mcp.core.motion import lowest_opaque_row as _lowest_opaque_row
 from pixelcraft_mcp.files import canvas_pixels
-from pixelcraft_mcp.imageops import Pixels, load_mask_pixels, load_pixels
+from pixelcraft_mcp.imageops import load_mask_pixels, load_pixels
 
 MAX_PARTS = 32
 
@@ -372,6 +372,16 @@ def evaluate_part(motion_parts: dict, name: str, t: float) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 ROT_UPSCALE = 8  # three Scale2x passes
+_ROT_SAMPLES = 4  # coverage samples per axis in each output pixel
+_ROT_SAMPLE_OFFSETS = sorted(
+    (
+        ((x + 0.5) / _ROT_SAMPLES - 0.5, (y + 0.5) / _ROT_SAMPLES - 0.5)
+        for y in range(_ROT_SAMPLES)
+        for x in range(_ROT_SAMPLES)
+    ),
+    key=lambda point: point[0] ** 2 + point[1] ** 2,
+)
+_RotationSource = tuple[list[list[RGBA]], PILImage.Image, int]
 
 
 def _scale2x(px: list[list[RGBA]], w: int, h: int) -> list[list[RGBA]]:
@@ -404,9 +414,9 @@ def _scale2x(px: list[list[RGBA]], w: int, h: int) -> list[list[RGBA]]:
     return out
 
 
-def _upscale_for_rotation(region: PILImage.Image) -> tuple[list[list[RGBA]], int, int]:
+def _upscale_for_rotation(region: PILImage.Image) -> _RotationSource:
     """Region padded by one transparent pixel (so the silhouette edge rounds
-    too) and upscaled 8x. Returns (rows, width, height) of the big image."""
+    too) and upscaled 8x. Cache color rows, coverage mask and source pixel count."""
     w, h = region.width + 2, region.height + 2
     padded = PILImage.new("RGBA", (w, h), (0, 0, 0, 0))
     padded.paste(region, (1, 1))
@@ -418,7 +428,9 @@ def _upscale_for_rotation(region: PILImage.Image) -> tuple[list[list[RGBA]], int
     for _ in range(3):
         rows = _scale2x(rows, w, h)
         w, h = w * 2, h * 2
-    return rows, w, h
+    mask = PILImage.frombytes("L", (w, h), bytes(255 if p[3] else 0 for row in rows for p in row))
+    occupied = region.width * region.height - region.getchannel("A").histogram()[0]
+    return rows, mask, occupied
 
 
 def _rotate_vec(vx: float, vy: float, deg: float) -> tuple[float, float]:
@@ -429,22 +441,36 @@ def _rotate_vec(vx: float, vy: float, deg: float) -> tuple[float, float]:
     return vx * c + vy * s, -vx * s + vy * c
 
 
+def _coverage_cutoff(
+    coverage: PILImage.Image, centers: PILImage.Image, occupied: int
+) -> tuple[int, int, int]:
+    """Keep the most-covered pixels; prefer occupied centers when coverage ties."""
+    counts = coverage.histogram()
+    for cutoff in range(255, 0, -1):
+        if counts[cutoff] >= occupied:
+            centered = min(occupied, coverage.histogram(mask=centers)[cutoff])
+            return cutoff, centered, occupied - centered
+        occupied -= counts[cutoff]
+    # For a tiny feature with too few samples, keep all nonzero coverage.
+    return 0, 0, 0
+
+
 def _rotsprite(
     region: PILImage.Image,
     pivot: tuple[float, float],
     deg: float,
     world_pivot: tuple[float, float],
-    cache: dict[int, tuple[list[list[RGBA]], int, int]],
+    cache: dict[int, _RotationSource],
 ) -> tuple[PILImage.Image, int, int]:
-    """Rotate `region` by `deg` about its local `pivot`, landing that pivot at
-    `world_pivot`. Returns (image, left, top) in frame coordinates."""
+    """Rotate a palette sprite about its joint, rasterizing the silhouette by coverage."""
     key = id(region)
     if key not in cache:
         cache[key] = _upscale_for_rotation(region)
-    big, bw, bh = cache[key]
+    big, mask, occupied = cache[key]
+    bw, bh = mask.size
     k = ROT_UPSCALE
 
-    w, h = region.width, region.height
+    w, h = region.size
     corners = [
         _rotate_vec(cx - pivot[0], cy - pivot[1], deg) for cx in (-1, w + 1) for cy in (-1, h + 1)
     ]
@@ -452,56 +478,60 @@ def _rotsprite(
     top = math.floor(world_pivot[1] + min(c[1] for c in corners))
     right = math.ceil(world_pivot[0] + max(c[0] for c in corners))
     bottom = math.ceil(world_pivot[1] + max(c[1] for c in corners))
+    size = (right - left, bottom - top)
+    out = PILImage.new("RGBA", size)
+    if not occupied:
+        return out, left, top
 
-    out = PILImage.new("RGBA", (right - left, bottom - top), (0, 0, 0, 0))
+    # Map output pixel centers to the upscaled source. Measure coverage over
+    # the entire pixel so a small angle change cannot erase an edge just by
+    # moving its center across a boundary. No alpha or color is averaged into
+    # the output; the sampled mask only ranks the destination pixels.
+    c = math.cos(math.radians(deg)) * k
+    s = math.sin(math.radians(deg)) * k
+    vx, vy = left - world_pivot[0], top - world_pivot[1]
+    tx = c * vx - s * vy + (pivot[0] + 1) * k
+    ty = s * vx + c * vy + (pivot[1] + 1) * k
+    centers = mask.transform(size, PILImage.Transform.AFFINE, (c, -s, tx, s, c, ty))
+    n = _ROT_SAMPLES
+    coverage = mask.transform(
+        (size[0] * n, size[1] * n),
+        PILImage.Transform.AFFINE,
+        (c / n, -s / n, tx, s / n, c / n, ty),
+    ).resize(size, PILImage.Resampling.BOX)
+    cutoff, centered, off_center = _coverage_cutoff(coverage, centers, occupied)
+    coverage_pixels = load_mask_pixels(coverage)
+    center_pixels = load_mask_pixels(centers)
     opx = load_pixels(out)
-    for oy in range(out.height):
-        for ox in range(out.width):
-            # Inverse-map this output pixel's center into the big image.
-            vx = left + ox + 0.5 - world_pivot[0]
-            vy = top + oy + 0.5 - world_pivot[1]
-            lx, ly = _rotate_vec(vx, vy, -deg)
-            sx = math.floor((lx + pivot[0] + 1) * k)
-            sy = math.floor((ly + pivot[1] + 1) * k)
-            if 0 <= sx < bw and 0 <= sy < bh:
-                c = big[sy][sx]
-                if c[3]:
-                    opx[ox, oy] = c
-    if _min_thickness_ok(region):
-        _remove_spurs(out)
+    sample_offsets = [(c * dx - s * dy, s * dx + c * dy) for dx, dy in _ROT_SAMPLE_OFFSETS]
+    for y in range(size[1]):
+        for x in range(size[0]):
+            cover = coverage_pixels[x, y]
+            if not cover or cover < cutoff:
+                continue
+            if cover == cutoff:
+                if center_pixels[x, y]:
+                    if not centered:
+                        continue
+                    centered -= 1
+                else:
+                    if not off_center:
+                        continue
+                    off_center -= 1
+            sx = c * (x + 0.5) - s * (y + 0.5) + tx
+            sy = s * (x + 0.5) + c * (y + 0.5) + ty
+            ix, iy = math.floor(sx), math.floor(sy)
+            if 0 <= ix < bw and 0 <= iy < bh and big[iy][ix][3]:
+                opx[x, y] = big[iy][ix]
+                continue
+            # Coverage can retain a pixel whose center is transparent. Copy
+            # the nearest occupied subpixel rather than making up a color.
+            for dx, dy in sample_offsets:
+                ix, iy = math.floor(sx + dx), math.floor(sy + dy)
+                if 0 <= ix < bw and 0 <= iy < bh and big[iy][ix][3]:
+                    opx[x, y] = big[iy][ix]
+                    break
     return out, left, top
-
-
-def _opaque_neighbors(px: Pixels, x: int, y: int, w: int, h: int) -> int:
-    n = 0
-    for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
-        if 0 <= nx < w and 0 <= ny < h and px[nx, ny][3]:
-            n += 1
-    return n
-
-
-def _min_thickness_ok(region: PILImage.Image) -> bool:
-    """True when the drawn part has no 1px-wide tips of its own — then any
-    tip in the rotated copy is a sampling spur, not art."""
-    px = load_pixels(region)
-    w, h = region.size
-    return not any(
-        px[x, y][3] and _opaque_neighbors(px, x, y, w, h) <= 1 for y in range(h) for x in range(w)
-    )
-
-
-def _remove_spurs(img: PILImage.Image) -> None:
-    """Drop lone pixels that rotation sampling leaves hanging off an edge."""
-    px = load_pixels(img)
-    w, h = img.size
-    spurs = [
-        (x, y)
-        for y in range(h)
-        for x in range(w)
-        if px[x, y][3] and _opaque_neighbors(px, x, y, w, h) <= 1
-    ]
-    for x, y in spurs:
-        px[x, y] = (0, 0, 0, 0)
 
 
 # ---------------------------------------------------------------------------

@@ -15,7 +15,7 @@ Do not draw frame by frame. Draw ONE sprite, rig it, and let the server pose the
 
 - Parts swing about their pivot with the `angle` channel (degrees; positive swings a hanging limb's end toward `+x`, forward). The pivot defaults to the top-center of the box, where a limb hangs from.
 - Children ride their parent: rotate the thigh and the shin goes with it, then bends at the knee by its own angle. That is what makes a stride flow instead of sliding blocks.
-- Rotation is RotSprite: the part is upscaled 8x with Scale2x and sampled back at the new angle, so it only ever reuses your drawn colors and edges stay clean. Thin (1px) features can still nick at odd angles; draw limbs at least 3px wide.
+- Rotation is RotSprite: the part is upscaled 8x with Scale2x, then rasterized by subpixel coverage to stabilize its visible area while reusing the drawn colors. Thin features can still change shape on the pixel grid; inspect the filmstrip when rotating narrow parts.
 - Ground lock (on for walk and run): every frame is shifted so the lowest pixel sits on the rest pose's floor. Planted feet never sink or float, and the body's up-and-down bob falls out of the leg angles for free.
 
 ## Rigging rules

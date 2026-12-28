@@ -732,21 +732,35 @@ async def materials(client, tmp):
         overwrite=True,
         preview=False,
     )
-    await call(
+    # Combine a gentle tilt and a one-pixel-per-frame vertical bob.
+    motion, _ = await call(
         client,
         "render_motion",
         project=str(rigged),
-        frames=8,
+        frames=12,
         custom={
             "blade": {
                 "angle": [[0, 0], [0.25, 9], [0.5, 0], [0.75, -9]],
-                "dy": [[0, 0], [0.25, -2], [0.5, 0], [0.75, 2]],
+                "dy": [[0, 0], [0.25, -3], [0.5, 0], [0.75, 3]],
             }
         },
+        ground_lock=False,
         preview=False,
-        duration_ms=100,
+        duration_ms=120,
         overwrite=True,
     )
+    assert motion["loop"]["seam"]["verdict"] == "clean", motion["loop"]
+    master, _ = await call(client, "inspect_canvas", path=str(rigged), components=True, image=False)
+    for index in range(motion["frames"]):
+        frame, _ = await call(
+            client,
+            "inspect_canvas",
+            path=str(rigged),
+            frame_index=index,
+            components=True,
+            image=False,
+        )
+        assert frame["components"]["pixels"] == master["components"]["pixels"], frame
     await call(
         client, "export_gif", project=str(rigged), scale=5, out_path=str(OUT / "iron_sword@5x.gif")
     )

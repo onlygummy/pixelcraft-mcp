@@ -461,7 +461,101 @@ def _measure_analysis(scenario_id: str, tool: str, params: dict, expected: str) 
     }
 
 
-def run_all(*, include_analysis: bool = False) -> dict:
+def scenario_render_motion_multi_part_rotation() -> dict:
+    """Time a 24-frame articulated cycle with independent rotations and parent joints."""
+    with TempWorkspace() as directory:
+        canvas = directory / "rotation_atlas.png"
+        rig_path = directory / "rotation_rig.json"
+        atlas = Image.new("RGBA", (64, 64))
+        draw = ImageDraw.Draw(atlas)
+        # Draw separate source pieces, including thin outlines and transparent gaps.
+        source_parts = {
+            "torso": (0, 0, 16, 20, "#577b87"),
+            "head": (20, 0, 12, 12, "#d8a56a"),
+            "upper_arm": (36, 0, 6, 14, "#a84f4f"),
+            "forearm": (44, 0, 5, 12, "#d8a56a"),
+            "thigh": (0, 26, 7, 16, "#4a527a"),
+            "shin": (10, 26, 6, 13, "#627192"),
+        }
+        for x, y, w, h, color in source_parts.values():
+            draw.rounded_rectangle((x, y, x + w - 1, y + h - 1), radius=2, fill=color)
+            draw.line((x + 1, y + 2, x + 1, y + h - 3), fill="#242838")
+        atlas.save(canvas)
+
+        def part(name, source, **placement):
+            x, y, width, height, _ = source_parts[source]
+            return {"name": name, "x": x, "y": y, "width": width, "height": height, **placement}
+
+        parts = [
+            part("torso", "torso", at_x=30, at_y=24, pivot_x=8, pivot_y=10),
+            part("head", "head", parent="torso", at_x=32, at_y=12, pivot_x=6, pivot_y=11),
+            part("arm_front", "upper_arm", parent="torso", at_x=24, at_y=25),
+            part("forearm_front", "forearm", parent="arm_front"),
+            part("arm_back", "upper_arm", parent="torso", at_x=46, at_y=25),
+            part("forearm_back", "forearm", parent="arm_back"),
+            part("leg_front", "thigh", parent="torso", at_x=30, at_y=42),
+            part("shin_front", "shin", parent="leg_front"),
+            part("leg_back", "thigh", parent="torso", at_x=39, at_y=42),
+            part("shin_back", "shin", parent="leg_back"),
+        ]
+        defined = call_sync(
+            "define_rig",
+            {
+                "source": str(canvas),
+                "rig_path": str(rig_path),
+                "parts": parts,
+                "frame_width": 80,
+                "frame_height": 80,
+                "preview": False,
+            },
+        )
+        assert not defined.is_error, defined.content
+
+        def angle(amplitude):
+            return {"angle": [[0, 0], [0.25, amplitude], [0.5, 0], [0.75, -amplitude]]}
+
+        params = {
+            "rig_path": str(rig_path),
+            "out_dir": str(directory / "frames"),
+            "frames": 24,
+            "custom": {
+                "torso": angle(9),
+                "head": angle(-12),
+                "arm_front": angle(35),
+                "forearm_front": angle(48),
+                "arm_back": angle(-35),
+                "forearm_back": angle(-48),
+                "leg_front": angle(-30),
+                "shin_front": angle(40),
+                "leg_back": angle(30),
+                "shin_back": angle(-40),
+            },
+            "ground_lock": False,
+            "preview": False,
+            "overwrite": True,
+        }
+
+        def check(result):
+            payload = structured(result)
+            assert not result.is_error and payload is not None, result.content
+            assert payload["frames"] == 24 and len(payload["frame_paths"]) == 24, payload
+            assert payload["frame_size"] == "80x80", payload
+            assert any(item["changed_pixels"] for item in payload["loop"]["transitions"]), payload
+
+        async def run_once(client):
+            check(await call_on(client, "render_motion", params))
+
+        # Fixture construction and rig setup are intentionally outside the timing.
+        stats = time_async_runs(lambda: run_once, n=5)
+        memory = peak_memory_mb(lambda: check(call_sync("render_motion", params)))
+        return {
+            "id": "render_motion_rotation_10_parts_24_frames_80x80",
+            "category": "performance",
+            "metrics": {**stats, "peak_memory_mb": memory},
+        }
+
+
+def run_all(*, include_analysis: bool = False, include_rotation: bool = False) -> dict:
     scenarios = [
         scenario_batch_20_draw_line(64),
         scenario_batch_20_draw_line(256),
@@ -472,6 +566,8 @@ def run_all(*, include_analysis: bool = False) -> dict:
     ]
     if include_analysis:
         scenarios.extend(analysis_scenarios())
+    if include_rotation:
+        scenarios.append(scenario_render_motion_multi_part_rotation())
     return {
         "suite": "perf",
         "version": "0.0.4",
@@ -492,9 +588,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--include-analysis", action="store_true", help="Include the three pixel-analysis workloads"
     )
+    parser.add_argument(
+        "--include-rotation", action="store_true", help="Include the multi-part rotation workload"
+    )
     args = parser.parse_args(argv)
 
-    result = run_all(include_analysis=args.include_analysis)
+    result = run_all(include_analysis=args.include_analysis, include_rotation=args.include_rotation)
 
     comparison = None
     if not args.no_baseline and args.baseline.exists():
