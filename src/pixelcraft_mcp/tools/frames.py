@@ -21,7 +21,7 @@ from pixelcraft_mcp.files import (
     resolve_canvas,
     save_canvas,
 )
-from pixelcraft_mcp.imageops import dilate, ghost, load_mask_pixels, load_pixels
+from pixelcraft_mcp.imageops import dilate, ghost, load_mask_pixels, load_pixels, shift_rgba
 from pixelcraft_mcp.preview import (
     ToolResult,
     auto_scale,
@@ -169,12 +169,7 @@ async def shift_canvas(params: ShiftCanvasInput) -> ToolResult:
     rendered image when preview=true. On failure returns "Error: ...".
     """
     p, img, before = load_canvas(params.path)
-    if params.wrap:
-        img = ImageChops.offset(img, params.dx, params.dy)
-    else:
-        shifted = PILImage.new("RGBA", img.size, (0, 0, 0, 0))
-        shifted.paste(img, (params.dx, params.dy))
-        img = shifted
+    img = shift_rgba(img, params.dx, params.dy, wrap=params.wrap)
     save_canvas(p, img)
     payload = {"canvas": str(p), "shift": f"({params.dx},{params.dy})", "wrap": params.wrap}
     return result(payload, img, params, before)

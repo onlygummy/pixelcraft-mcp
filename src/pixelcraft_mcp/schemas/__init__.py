@@ -35,7 +35,13 @@ from pixelcraft_mcp.schemas.base import (
     ReviewReport,
     SuggestedOp,
 )
-from pixelcraft_mcp.schemas.batch import BatchInput, BatchOperation, BatchResult
+from pixelcraft_mcp.schemas.batch import (
+    AppliedFrameShift,
+    BatchInput,
+    BatchOperation,
+    BatchResult,
+    FrameShift,
+)
 from pixelcraft_mcp.schemas.canvas import (
     _TRANSPOSE,
     CanvasInfoResult,
@@ -170,6 +176,7 @@ __all__ = [
     "AlignmentFrame",
     "Anchor",
     "AnimationSource",
+    "AppliedFrameShift",
     "ApplyPaletteInput",
     "ApplyPaletteResult",
     "AsciiRegion",
@@ -227,6 +234,7 @@ __all__ = [
     "FloodFillInput",
     "FloodFillResult",
     "FrameDelta",
+    "FrameShift",
     "GradientKind",
     "GuideInput",
     "HueMetrics",

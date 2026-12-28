@@ -79,7 +79,7 @@ A .pixelcraft project is a versioned ZIP containing the latest true-size master,
 an optional recipe and rig, and one ordered animation with per-frame durations.
 Tools never extract the archive to a work folder. Editing the master leaves the
 stored frames intact; rerun `render_motion` with `overwrite: true` when you want
-to replace that animation after editing. Direct drawing targets the master.
+to replace that animation after editing. Drawing targets the master by default. Use a frame batch to edit an embedded frame.
 
 | Task | Project workflow |
 | --- | --- |
@@ -87,7 +87,7 @@ to replace that animation after editing. Direct drawing targets the master.
 | Migrate loose files | `import_project` copies a master PNG and optionally a recipe JSON, rig JSON, and ordered frame PNGs. Source files stay available. |
 | Rig and animate | `define_rig(source="hero.pixelcraft", parts=[...])` embeds the rig. `render_motion(project="hero.pixelcraft", motion="bob")` embeds frames without writing loose PNGs. |
 | Import frames from a sheet | `slice_spritesheet(path="sheet.png", project="hero.pixelcraft", ...)` stores frames in the existing project. |
-| Inspect | `inspect_canvas(path="hero.pixelcraft")` reports master pixels and project contents. `view_frames(project="hero.pixelcraft")` and `check_loop(project="hero.pixelcraft")` read the stored sequence. |
+| Inspect | `inspect_canvas(path="hero.pixelcraft")` reports master pixels and project contents; add `frame_index` to inspect an embedded frame. `view_frames(project="hero.pixelcraft")` and `check_loop(project="hero.pixelcraft")` read the stored sequence. |
 | Export | `export_png(path="hero.pixelcraft")` writes the master. `export_gif(project="hero.pixelcraft")` uses saved frame timings by default, and `export_spritesheet(project="hero.pixelcraft")` writes a grid PNG. |
 
 Recreating a canvas with `create_canvas(overwrite=true)` starts with an empty
@@ -99,6 +99,55 @@ Filmstrips, GIFs, and spritesheets have an output budget of 16,777,216 pixels
 after scaling. Filmstrips count the full layout including gaps; GIFs count
 every playback frame including ping-pong repeats. Reduce scale or frame count
 when a request exceeds the limit.
+
+### Edit an embedded frame
+
+Frame indices start at zero. Inspect the selected frame with
+`inspect_canvas(path="hero.pixelcraft", frame_index=3)`; the response includes
+`frame_index` and `duration_ms`. To edit it, use the same path and index in
+`batch`:
+
+```json
+{
+  "params": {
+    "path": "hero.pixelcraft",
+    "frame_index": 3,
+    "operations": [
+      {"op": "shift_canvas", "params": {"dx": 0, "dy": -1}}
+    ],
+    "preview_diff": true
+  }
+}
+```
+
+Frame batches keep the frame dimensions and duration, and leave the master
+and other frames intact. Use drawing and inspection operations here; creating
+a canvas, resizing, editing another destination, and exporting are separate
+operations. As in other drawing batches, earlier successful edits are kept
+when a later operation fails and is reported in `failed`.
+
+To align several frames, first review `plan_frame_alignment(project="hero.pixelcraft")`.
+Then give `batch` the approved offsets and the exact `project_revision` returned
+by the plan, instead of `operations`:
+
+```json
+{
+  "params": {
+    "path": "hero.pixelcraft",
+    "project_revision": "<copy project_revision from the plan>",
+    "frame_shifts": [
+      {"frame_index": 1, "dx": 0, "dy": 2},
+      {"frame_index": 3, "dx": -1, "dy": 1}
+    ]
+  }
+}
+```
+
+The shifts save together in one project update. If the project changes after
+planning, run `plan_frame_alignment` again before applying offsets. An invalid
+index or a shift that would cut off visible pixels also leaves the project unchanged. Use
+`allow_clipping: true` only to allow that loss deliberately. Inspect the
+result with `check_loop(project=...)` before exporting the GIF.
 
 Existing PNG-path, rig JSON, and frame-list calls continue to work. A project
 currently stores one animation at a time. Export preview results are MCP

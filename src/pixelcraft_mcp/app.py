@@ -37,7 +37,10 @@ Inspect the same path with inspect_canvas, edit it with batch and draw_shape,
 then use finish_piece or export_png when explicitly exporting a PNG.
 Batch operations share the project path. Preview and inspection do not create
 output files. Define a rig with the project as source, then use render_motion
-with project to embed frames. Pass project to view_frames, check_loop,
+with project to embed frames. Select an embedded frame in inspect_canvas
+or batch with frame_index. Review offsets from plan_frame_alignment, then
+apply approved offsets in one batch with frame_shifts and project_revision. Pass project to
+view_frames, check_loop,
 export_gif, or export_spritesheet. Use compare_canvas for before/after versions
 and search_tools to discover additional tools. Regular tools take params.
 

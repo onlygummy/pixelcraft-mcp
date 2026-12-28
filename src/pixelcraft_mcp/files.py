@@ -42,8 +42,13 @@ class _CanvasSession:
     copy, and flush() writes each dirty file once at session exit.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, frame: tuple[Path, PILImage.Image] | None = None) -> None:
         self._entries: dict[str, _CanvasEntry] = {}
+        self._frame_key: str | None = None
+        if frame is not None:
+            path, image = frame
+            self._frame_key = self._key(path)
+            self._entries[self._frame_key] = _CanvasEntry(path, image, image)
 
     @staticmethod
     def _key(p: Path) -> str:
@@ -64,6 +69,11 @@ class _CanvasSession:
 
     def save(self, p: Path, img: PILImage.Image, *, replace_project: bool) -> None:
         key = self._key(p)
+        if self._frame_key is not None:
+            if key != self._frame_key or replace_project:
+                raise ValueError("A frame batch can write only the selected frame.")
+            if img.size != self._entries[key].current.size:
+                raise ValueError("Frame edits must preserve frame dimensions.")
         entry = self._entries.get(key)
         if entry is None:
             self._entries[key] = _CanvasEntry(
@@ -75,6 +85,8 @@ class _CanvasSession:
             entry.replace_project |= replace_project
 
     def flush(self) -> None:
+        if self._frame_key is not None:
+            return  # The frame caller saves the embedded member atomically.
         for entry in self._entries.values():
             if not entry.dirty:
                 continue
@@ -89,7 +101,9 @@ _CANVAS_SESSION: ContextVar[_CanvasSession | None] = ContextVar(
 
 
 @contextmanager
-def canvas_session() -> Generator[_CanvasSession]:
+def canvas_session(
+    *, frame: tuple[Path, PILImage.Image] | None = None
+) -> Generator[_CanvasSession]:
     """Cache canvas load/save for a composite tool call.
 
     Nested sessions reuse the active cache, so finish_piece inside batch keeps
@@ -97,9 +111,11 @@ def canvas_session() -> Generator[_CanvasSession]:
     """
     existing = _CANVAS_SESSION.get()
     if existing is not None:
+        if frame is not None:
+            raise ValueError("Cannot start a frame batch inside another canvas session.")
         yield existing
         return
-    session = _CanvasSession()
+    session = _CanvasSession(frame)
     token = _CANVAS_SESSION.set(session)
     try:
         yield session

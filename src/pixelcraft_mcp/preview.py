@@ -99,9 +99,12 @@ def preview_image(img: PILImage.Image, scale: int | None = None) -> Image:
     return Image(data=png_bytes(upscaled(img, scale or auto_scale(img))), format="png")
 
 
+GRID_MARGIN = 22
+
+
 def gridded(img: PILImage.Image, scale: int) -> PILImage.Image:
     """Upscale and overlay gridlines + coordinate labels every 8 canvas pixels."""
-    margin = 22
+    margin = GRID_MARGIN
     scaled = upscaled(img, scale).convert("RGBA")
     out = PILImage.new("RGBA", (scaled.width + margin, scaled.height + margin), (24, 24, 30, 255))
     # checkerboard backdrop so transparency is visible under the art

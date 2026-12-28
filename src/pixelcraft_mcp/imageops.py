@@ -73,6 +73,15 @@ def color_counts(img: PILImage.Image) -> list[tuple[int, RGBA]]:
     return counts
 
 
+def shift_rgba(img: PILImage.Image, dx: int, dy: int, *, wrap: bool = False) -> PILImage.Image:
+    """Translate a canvas with transparent fill or wrapped edges."""
+    if wrap:
+        return ImageChops.offset(img, dx, dy)
+    shifted = PILImage.new("RGBA", img.size)
+    shifted.paste(img, (dx, dy))
+    return shifted
+
+
 def shift_mask(mask: PILImage.Image, dx: int, dy: int) -> PILImage.Image:
     """Shift an L-mode mask without wrapping (edges clip to black)."""
     out = PILImage.new("L", mask.size, 0)
