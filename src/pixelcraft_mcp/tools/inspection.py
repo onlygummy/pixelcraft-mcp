@@ -9,12 +9,14 @@ from fastmcp.utilities.types import Image
 from PIL import Image as PILImage
 
 from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.constants import check_animation_pixels
 from pixelcraft_mcp.core import analysis
 from pixelcraft_mcp.core.color import color_hex
 from pixelcraft_mcp.core.grid import ascii_view as render_ascii_grid
 from pixelcraft_mcp.files import load_canvas, project_path
 from pixelcraft_mcp.imageops import color_counts
 from pixelcraft_mcp.preview import (
+    GRID_MARGIN,
     ToolResult,
     auto_scale,
     gridded,
@@ -23,7 +25,7 @@ from pixelcraft_mcp.preview import (
     preview_image,
     text_result,
 )
-from pixelcraft_mcp.projects import is_project, read_project
+from pixelcraft_mcp.projects import is_project, read_project, read_project_frames
 from pixelcraft_mcp.schemas import (
     AsciiRegion,
     CanvasInfoResult,
@@ -135,7 +137,10 @@ def _canvas_info(path: Path, img: PILImage.Image, top_n: int) -> dict:
     tags={"inspection"},
 )
 async def inspect_canvas(params: InspectCanvasInput) -> ToolResult:
-    """Inspect one PNG with its dimensions, palette, and optional visual views.
+    """Inspect a master or embedded frame with dimensions, palette, and optional views.
+
+    Pass a .pixelcraft path and zero-based frame_index to inspect a frame
+    and get its duration. Omit frame_index to inspect the master.
 
     By default, returns the most-used colors and a nearest-neighbor PNG
     preview. Use grid=true for coordinate labels, image=false for text-only
@@ -146,7 +151,11 @@ async def inspect_canvas(params: InspectCanvasInput) -> ToolResult:
     tile seams, and mirror symmetry. Use tile_preview for a 3x3 tiling.
     """
     manifest = None
-    if is_project(params.path):
+    if params.frame_index is not None:
+        path = project_path(params.path, must_exist=True)
+        manifest, frames, _ = read_project_frames(path, [params.frame_index])
+        img = frames[params.frame_index]
+    elif is_project(params.path):
         path = project_path(params.path, must_exist=True)
         manifest, img = read_project(path)
     else:
@@ -162,6 +171,11 @@ async def inspect_canvas(params: InspectCanvasInput) -> ToolResult:
         check_analysis_size(img)
     payload = _canvas_info(path, img, params.top_n)
     if manifest is not None:
+        if params.frame_index is not None:
+            payload.update(
+                frame_index=params.frame_index,
+                duration_ms=manifest.durations_ms[params.frame_index],
+            )
         payload["project"] = {
             "version": manifest.version,
             "recipe": manifest.recipe,
@@ -194,6 +208,9 @@ async def inspect_canvas(params: InspectCanvasInput) -> ToolResult:
         payload.update(tile_preview=True, scale=scale, grid=False)
         return image_result(payload, json.dumps(payload, indent=2), preview_image(repeated, scale))
     scale = params.scale or auto_scale(img)
+    if params.frame_index is not None:
+        margin = GRID_MARGIN if params.grid else 0
+        check_animation_pixels((img.width * scale + margin) * (img.height * scale + margin))
     payload.update(scale=scale, grid=params.grid)
     return image_result(
         payload, json.dumps(payload, indent=2), _render_canvas(img, scale, params.grid)

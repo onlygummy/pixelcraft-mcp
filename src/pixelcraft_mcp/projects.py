@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from io import BytesIO
 from pathlib import Path
 from shutil import copyfileobj
@@ -121,6 +121,37 @@ def read_animation(
     return frames, manifest.durations_ms
 
 
+def read_project_frames(
+    path: Path, indices: Sequence[int]
+) -> tuple[ProjectManifest, dict[int, Image.Image], ProjectRevision]:
+    """Read only the requested frames and record the revision for a later save."""
+    revision = _revision(path)
+    if revision is None:
+        raise FileNotFoundError(path)
+    try:
+        with ZipFile(path) as archive:
+            manifest = _manifest(archive)
+            count = len(manifest.durations_ms)
+            if any(index < 0 or index >= count for index in indices):
+                raise ValueError(
+                    f"Invalid frame index. This project has {count} frames (zero-based)."
+                )
+            images = {}
+            pixels = 0
+            for index in indices:
+                if index in images:
+                    continue
+                img = _decode(archive, _frame_name(index))
+                pixels += img.width * img.height
+                check_frame_budget((pixels, 1), 1)
+                images[index] = img
+    except BadZipFile as exc:
+        raise ValueError(f"Invalid Pixelcraft project at '{path}'.") from exc
+    if _revision(path) != revision:
+        raise ValueError("The project changed while reading frames. Reopen it and retry.")
+    return manifest, images, revision
+
+
 def _write_png(archive: ZipFile, name: str, img: Image.Image) -> None:
     _check_size(img)
     with BytesIO() as data:
@@ -142,6 +173,7 @@ def _write_members(
     rig: dict | None,
     frames: Sequence[Image.Image] | None,
     durations_ms: list[int] | None,
+    frame_updates: Mapping[int, Image.Image] | None,
 ) -> None:
     previous = _manifest(source) if source is not None else ProjectManifest(version=1)
     manifest = ProjectManifest(
@@ -150,6 +182,13 @@ def _write_members(
         rig=previous.rig if rig is None else rig,
         durations_ms=previous.durations_ms if frames is None else (durations_ms or []),
     )
+    if frame_updates is not None:
+        if source is None or frames is not None:
+            raise ValueError(
+                "Frame edits require an existing project and cannot replace the animation."
+            )
+        if any(index < 0 or index >= len(previous.durations_ms) for index in frame_updates):
+            raise ValueError("Cannot save a frame outside the animation.")
     if frames is not None:
         if len(frames) != len(manifest.durations_ms):
             raise ValueError("Provide one duration per frame.")
@@ -173,12 +212,23 @@ def _write_members(
             _write_png(archive, _frame_name(index), frame)
     elif source is not None:
         for index in range(len(manifest.durations_ms)):
-            _copy_member(source, archive, _frame_name(index))
+            name = _frame_name(index)
+            updated = frame_updates.get(index) if frame_updates is not None else None
+            if updated is None:
+                _copy_member(source, archive, name)
+                continue
+            with source.open(name) as member, Image.open(member, formats=["PNG"]) as original:
+                if updated.size != original.size:
+                    raise ValueError("Frame edits must preserve frame dimensions.")
+            _write_png(archive, name, updated)
     archive.writestr("project.json", json.dumps(manifest.model_dump(exclude_none=True), indent=2))
     _manifest(archive)
 
 
-def _revision(path: Path) -> tuple[int, int, int, int, int] | None:
+ProjectRevision = tuple[int, int, int, int, int]
+
+
+def _revision(path: Path) -> ProjectRevision | None:
     try:
         info = path.stat()
     except FileNotFoundError:
@@ -195,11 +245,15 @@ def write_project(
     frames: Sequence[Image.Image] | None = None,
     durations_ms: list[int] | None = None,
     replace: bool = False,
+    frame_updates: Mapping[int, Image.Image] | None = None,
+    expected_revision: ProjectRevision | None = None,
 ) -> None:
     """Atomically update the container, preserving members not being changed."""
     path = path.resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
     original = _revision(path)
+    if expected_revision is not None and original != expected_revision:
+        raise ValueError("The project changed since its frames were read. Reopen it and retry.")
     temp_path: Path | None = None
 
     def write_members(archive: ZipFile, source: ZipFile | None) -> None:
@@ -211,6 +265,7 @@ def write_project(
             rig=rig,
             frames=frames,
             durations_ms=durations_ms,
+            frame_updates=frame_updates,
         )
 
     try:

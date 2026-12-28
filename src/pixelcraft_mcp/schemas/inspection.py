@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from pixelcraft_mcp.constants import MAX_FRAMES
 from pixelcraft_mcp.schemas.analysis import (
     ComponentReport,
     EdgeContrastReport,
@@ -20,6 +21,12 @@ from pixelcraft_mcp.schemas.recipes import SpriteRecipe
 
 
 class InspectCanvasInput(ViewInput, InfoInput):
+    frame_index: int | None = Field(
+        default=None,
+        ge=0,
+        lt=MAX_FRAMES,
+        description="Inspect this zero-based frame in the project instead of its master",
+    )
     image: bool = Field(default=True, description="Include a rendered PNG preview")
     ascii_region: AsciiRegion | None = Field(
         default=None,
@@ -59,6 +66,8 @@ class ProjectSummary(ResultModel):
 
 
 class InspectCanvasResult(CanvasInfoResult):
+    frame_index: int | None = None
+    duration_ms: int | None = None
     project: ProjectSummary | None = None
     scale: int | None = None
     grid: bool | None = None
