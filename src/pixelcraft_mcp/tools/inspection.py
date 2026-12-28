@@ -145,9 +145,6 @@ async def inspect_canvas(params: InspectCanvasInput) -> ToolResult:
     tile seams, and mirror symmetry. Use tile_preview for a 3x3 tiling.
     """
     path, img, _ = load_canvas(params.path)
-    payload = _canvas_info(path, img, params.top_n)
-    if params.ascii_region is not None:
-        payload["ascii"] = ascii_region(img, params.ascii_region)
     if (
         params.components
         or params.sheet_regions
@@ -157,6 +154,9 @@ async def inspect_canvas(params: InspectCanvasInput) -> ToolResult:
         or params.symmetry_axis
     ):
         check_analysis_size(img)
+    payload = _canvas_info(path, img, params.top_n)
+    if params.ascii_region is not None:
+        payload["ascii"] = ascii_region(img, params.ascii_region)
     if params.components or params.sheet_regions:
         mask = analysis.occupancy(img, params.alpha_min)
         if params.components:

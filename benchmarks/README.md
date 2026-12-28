@@ -5,12 +5,20 @@ in-process FastMCP client, so no AI model is required.
 
 ## What is covered
 
-- Performance: latency and peak memory for six representative tool-call scenarios.
+- Performance: latency and peak memory for six standard and three optional tool-call scenarios.
 - Quality and regression: eleven golden-path scenarios whose lint, style_report,
   and check_loop metrics are checked against per-scenario thresholds.
 - Agent capability: deferred until an AI model is available.
 
 Runs are manual or nightly and are not CI-gated.
+
+
+Run `uv run python -m benchmarks.perf --include-analysis --no-baseline` to
+include the three pixel-analysis workloads. The bundled baseline predates
+these workloads. The new scenarios measure a 512x512 high-color edge inspection,
+a before/after comparison at 64x64, and alignment of 12 frames at 64x64.
+PNG generation is outside the measurement. The memory column measures Python
+allocations with tracemalloc; it is not the process peak RSS.
 
 ## Run
 
@@ -53,7 +61,7 @@ uv run ty check
 | File | Purpose |
 | --- | --- |
 | `benchmarks/harness.py` | In-process FastMCP client helpers, timing, memory, TempWorkspace |
-| `benchmarks/perf.py` | Six performance scenarios; writes the perf report |
+| `benchmarks/perf.py` | Six standard and three optional performance scenarios; writes the perf report |
 | `benchmarks/scenarios.py` | Eleven golden-path scenarios and their thresholds |
 | `benchmarks/quality.py` | Runs scenarios, collects metrics, checks thresholds; writes the quality report |
 | `benchmarks/baselines/perf_v0.0.4.json` | Committed v0.0.4 performance baseline |

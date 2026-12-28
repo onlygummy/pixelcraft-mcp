@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from array import array
 from collections import Counter
 from heapq import nsmallest
+from itertools import groupby
 
 from PIL import Image
 
@@ -170,44 +172,79 @@ def alignment(mask: Image.Image, box: Box, dx: int, dy: int) -> dict[str, int]:
     return {"dx": dx, "dy": dy, "clipped_pixels": clipped}
 
 
+def _rgb_number(pixel: RGBA) -> int:
+    return (pixel[0] << 16) | (pixel[1] << 8) | pixel[2]
+
+
+def _pair_colors(pair: int) -> tuple[RGBA, RGBA]:
+    red_mask = 0xFF
+    return (
+        ((pair >> 40) & red_mask, (pair >> 32) & red_mask, (pair >> 24) & red_mask, 255),
+        ((pair >> 16) & red_mask, (pair >> 8) & red_mask, pair & red_mask, 255),
+    )
+
+
 def edge_contrast(img: Image.Image, limit: int) -> dict:
     """Count horizontal/vertical contacts between distinct, fully opaque colors."""
     pixels = load_pixels(img)
-    pairs: Counter[tuple[RGBA, RGBA]] = Counter()
-    examples: dict[tuple[RGBA, RGBA], tuple[int, int, int, int]] = {}
-    for y in range(img.height):
-        for x in range(img.width):
+    width, height = img.size
+    position_bits = (width * height * 2 - 1).bit_length()
+    position_mask = (1 << position_bits) - 1
+    pair_mask = (1 << 40) - 1
+
+    # An unordered RGB pair is 48 bits. Use its high byte to choose a bucket,
+    # leaving room in each 64-bit record for the pixel index and direction.
+    # This stores eight bytes per contact and only one sorted bucket at a time.
+    buckets = [array("Q") for _ in range(256)]
+    contacts = 0
+    for y in range(height):
+        for x in range(width):
             a = pixels[x, y]
             if a[3] != 255:
                 continue
-            for nx, ny in ((x + 1, y), (x, y + 1)):
-                if nx >= img.width or ny >= img.height:
+            first = _rgb_number(a)
+            for direction, (nx, ny) in enumerate(((x + 1, y), (x, y + 1))):
+                if nx >= width or ny >= height:
                     continue
                 b = pixels[nx, ny]
                 if b[3] != 255 or a == b:
                     continue
-                pair = (a, b) if a < b else (b, a)
-                pairs[pair] += 1
-                examples.setdefault(pair, (x, y, nx, ny))
+                low, high = sorted((first, _rgb_number(b)))
+                pair = (low << 24) | high
+                position = (y * width + x) * 2 + direction
+                buckets[pair >> 40].append(((pair & pair_mask) << position_bits) | position)
+                contacts += 1
 
-    def gap(pair: tuple[RGBA, RGBA]) -> float:
-        a, b = pair
-        return abs(_luma(a[:3]) - _luma(b[:3]))
+    pair_count = 0
 
-    weakest = nsmallest(limit, pairs, key=lambda pair: (gap(pair), -pairs[pair], pair))
-    return {
-        "contacts": pairs.total(),
-        "pair_count": len(pairs),
-        "weakest": [
+    def ranked_pairs():
+        nonlocal pair_count
+        for prefix, bucket in enumerate(buckets):
+            records = sorted(bucket)
+            del bucket[:]
+            for suffix, group in groupby(records, key=lambda record: record >> position_bits):
+                position = next(group) & position_mask
+                count = 1 + sum(1 for _ in group)  # noqa: B031 - count the records after the first
+                pair = (prefix << 40) | suffix
+                a, b = _pair_colors(pair)
+                pair_count += 1
+                yield abs(_luma(a[:3]) - _luma(b[:3])), -count, pair, position
+            del records
+
+    ranked = nsmallest(max(1, limit), ranked_pairs())
+    weakest = []
+    for gap, negative_count, pair, position in ranked[:limit]:
+        pixel, direction = divmod(position, 2)
+        y, x = divmod(pixel, width)
+        weakest.append(
             {
-                "colors": [color_hex(color) for color in pair],
-                "luma_gap": round(gap(pair), 2),
-                "contacts": pairs[pair],
-                "example": examples[pair],
+                "colors": [color_hex(color) for color in _pair_colors(pair)],
+                "luma_gap": round(gap, 2),
+                "contacts": -negative_count,
+                "example": (x, y, x + (direction == 0), y + (direction == 1)),
             }
-            for pair in weakest
-        ],
-    }
+        )
+    return {"contacts": contacts, "pair_count": pair_count, "weakest": weakest}
 
 
 def tile_seams(img: Image.Image, limit: int) -> dict:

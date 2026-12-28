@@ -3,11 +3,17 @@
 import base64
 import tempfile
 import unittest
+from collections import Counter
 from io import BytesIO
 from pathlib import Path
+from random import Random
+from unittest.mock import patch
 
 from PIL import Image
-from test_server import call
+from test_server import call, call_args
+
+from pixelcraft_mcp.core.analysis import edge_contrast
+from pixelcraft_mcp.core.color import _luma, color_hex
 
 
 class PixelAnalysisTest(unittest.TestCase):
@@ -171,6 +177,95 @@ class PixelAnalysisTest(unittest.TestCase):
         )
         self.assertEqual(horizontal.structured_content["symmetry"]["different"], 0)
         self.assertEqual([item.type for item in horizontal.content], ["text"])
+
+    def test_analysis_size_is_checked_before_palette_scan(self):
+        path = self.png("oversize", (1025, 1), {})
+        with patch("pixelcraft_mcp.tools.inspection.color_counts") as count:
+            result = call(
+                "inspect_canvas", {"path": path, "components": True}, raise_on_error=False
+            )
+        count.assert_not_called()
+        self.assertTrue(result.is_error)
+        self.assertIn("1024x1024", result.content[0].text)
+        legacy = call("inspect_canvas", {"path": path, "image": False})
+        self.assertEqual(legacy.structured_content["width"], 1025)
+
+    def test_analysis_tools_are_searchable_and_callable_through_proxy(self):
+        path = self.png("proxy", (4, 4), {(1, 1): (0, 0, 0, 255)})
+        cases = [
+            (
+                "inspect_canvas",
+                "inspect connected components sprite sheet regions tile seams",
+                {"path": path, "image": False, "components": True},
+                '"components"',
+            ),
+            (
+                "compare_canvas",
+                "compare changed pixels before after",
+                {"before": path, "after": path},
+                '"changed": 0',
+            ),
+            (
+                "plan_frame_alignment",
+                "align sprite frames to ground with dx dy",
+                {"frame_paths": [path]},
+                '"target_y": 1',
+            ),
+        ]
+        for tool, query, params, expected in cases:
+            with self.subTest(tool=tool):
+                found = call_args("search_tools", {"query": query})
+                self.assertIn(f"### {tool}", found.content[0].text)
+                result = call_args("call_tool", {"name": tool, "arguments": {"params": params}})
+                self.assertFalse(result.is_error)
+                self.assertIn(expected, result.content[0].text)
+
+    def test_edge_contrast_preserves_pair_order_counts_and_first_example(self):
+        rng = Random(21)
+        palette = [
+            (0, 0, 0, 0),
+            (12, 12, 12, 80),
+            (0, 50, 0, 255),
+            (31, 31, 31, 255),
+            (75, 0, 0, 255),
+            (250, 250, 240, 255),
+        ]
+        img = Image.new("RGBA", (17, 13))
+        pixels = [rng.choice(palette) for _ in range(img.width * img.height)]
+        img.putdata(pixels)
+        counts = Counter()
+        examples = {}
+        for y in range(img.height):
+            for x in range(img.width):
+                a = pixels[y * img.width + x]
+                for nx, ny in ((x + 1, y), (x, y + 1)):
+                    if nx >= img.width or ny >= img.height:
+                        continue
+                    b = pixels[ny * img.width + nx]
+                    if a == b or a[3] != 255 or b[3] != 255:
+                        continue
+                    pair = tuple(sorted((a, b)))
+                    counts[pair] += 1
+                    examples.setdefault(pair, (x, y, nx, ny))
+        ranked = sorted(
+            (abs(_luma(a[:3]) - _luma(b[:3])), -count, (a, b)) for (a, b), count in counts.items()
+        )
+        self.assertEqual(
+            edge_contrast(img, 3),
+            {
+                "contacts": counts.total(),
+                "pair_count": len(counts),
+                "weakest": [
+                    {
+                        "colors": [color_hex(color) for color in pair],
+                        "luma_gap": round(gap, 2),
+                        "contacts": -count,
+                        "example": examples[pair],
+                    }
+                    for gap, count, pair in ranked[:3]
+                ],
+            },
+        )
 
 
 if __name__ == "__main__":
