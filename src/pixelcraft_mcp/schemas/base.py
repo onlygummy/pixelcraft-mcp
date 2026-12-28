@@ -17,7 +17,9 @@ class CanvasOp(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    path: str = Field(..., description="Canvas file path ending in .png. Prefer absolute paths.")
+    path: str = Field(
+        ..., description="Master .pixelcraft project or legacy .png path. Prefer absolute paths."
+    )
     preview: bool = Field(
         default=False,
         description="If true, also return a rendered image of the canvas after this operation.",

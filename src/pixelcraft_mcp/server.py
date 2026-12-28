@@ -16,6 +16,8 @@ from pixelcraft_mcp.tools import (
     export,
     frames,
     inspection,
+    projects,
+    recipes,
     reference,
     rig,
     shapes,

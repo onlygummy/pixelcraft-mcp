@@ -76,12 +76,11 @@ class RigPart(BaseModel):
 class DefineRigInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    rig_path: str = Field(
-        ...,
-        description="Where to save the rig; must end in .json. In the default work folder, "
-        "save it as '<work folder>/<name>_rig.json' beside the master canvas.",
+    rig_path: str | None = Field(
+        default=None,
+        description="Legacy standalone .json output; omit to embed the rig in the source project.",
     )
-    source: str = Field(..., description="The drawn sprite this rig describes; a .png canvas path")
+    source: str = Field(..., description="Source .pixelcraft project or legacy PNG canvas")
     parts: list[RigPart] = Field(
         ...,
         min_length=1,
@@ -124,13 +123,11 @@ class MotionExportKind(StrEnum):
 class RenderMotionInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    rig_path: str = Field(..., description="Rig JSON describing the sprite's parts")
-    out_dir: str = Field(
-        ...,
-        description="Directory to write frame PNGs into (created if missing). When the user has "
-        "not chosen a location, use a 'frames' subfolder beside the master canvas (or "
-        "'<name>_frames' when one folder holds several pieces).",
+    project: str | None = Field(
+        default=None, description="Read the rig and save frames in this .pixelcraft project"
     )
+    rig_path: str | None = Field(default=None, description="Legacy rig JSON input")
+    out_dir: str | None = Field(default=None, description="Legacy directory for loose frame PNGs")
     motion: str | None = Field(
         default=None,
         description=f"Built-in motion to play: {', '.join(rig.MOTION_NAMES)}. "
@@ -193,7 +190,7 @@ class RenderMotionInput(BaseModel):
         default=100,
         ge=20,
         le=5000,
-        description="GIF only: time per frame in milliseconds (100-125 reads as walking speed)",
+        description="Time per frame in the project or GIF, in milliseconds",
     )
     ping_pong: bool = Field(
         default=False,
@@ -242,7 +239,8 @@ class RenderMotionResult(ResultModel):
     frames: int
     frame_size: str
     ground_lock: bool
-    out_dir: str
+    project: str | None = None
+    out_dir: str | None = None
     frame_paths: list[str]
     next: str
     loop: LoopMetrics | None = None

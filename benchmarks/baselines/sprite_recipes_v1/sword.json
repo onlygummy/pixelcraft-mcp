@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "template": "sword",
+  "blade": "straight",
+  "material": "iron",
+  "light": "top_left"
+}

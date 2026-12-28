@@ -7,8 +7,15 @@ from pathlib import Path
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.constants import MAX_FRAMES
 from pixelcraft_mcp.exporting import write_gif, write_spritesheet
-from pixelcraft_mcp.files import check_output_path, load_canvas, load_frames, resolve_output
+from pixelcraft_mcp.files import (
+    check_output_path,
+    load_animation_frames,
+    load_canvas,
+    project_path,
+    resolve_output,
+)
 from pixelcraft_mcp.preview import ToolResult, text_result, upscaled
+from pixelcraft_mcp.projects import check_frame_budget, project_manifest, write_project
 from pixelcraft_mcp.schemas import (
     ExportGifInput,
     ExportGifResult,
@@ -76,7 +83,9 @@ async def export_png(params: ExportPngInput) -> ToolResult:
 async def export_gif(params: ExportGifInput) -> ToolResult:
     """Combine same-size canvas PNGs into a looping animated GIF.
 
-    Frames play in the order given at duration_ms per frame (or per-frame
+    Pass project for embedded frames or frame_paths for loose PNGs.
+    Project durations are used unless you override them. Frames play in
+    the order given at duration_ms per frame (or per-frame
     durations_ms). ping_pong=true plays forward then backward for seamless
     bounce/idle loops. Transparency is preserved as GIF binary transparency
     (alpha <= 128 becomes transparent). Source canvases are untouched.
@@ -88,8 +97,10 @@ async def export_gif(params: ExportGifInput) -> ToolResult:
     Returns JSON {"exported", "frames", "frames_played", "scale", "width",
     "height"}. On failure returns "Error: ...".
     """
-    frames = load_frames(params.frame_paths)
-    first = Path(params.frame_paths[0]).expanduser()
+    frames, labels, durations = load_animation_frames(params.project, params.frame_paths)
+    if len(frames) < 2:
+        raise ValueError("GIF export requires at least two frames.")
+    first = Path(params.project or labels[0]).expanduser()
     out = resolve_output(
         params.out_path,
         params.name,
@@ -102,7 +113,11 @@ async def export_gif(params: ExportGifInput) -> ToolResult:
             frames,
             out,
             duration_ms=params.duration_ms,
-            durations_ms=params.durations_ms,
+            durations_ms=(
+                durations
+                if params.durations_ms is None and "duration_ms" not in params.model_fields_set
+                else params.durations_ms
+            ),
             ping_pong=params.ping_pong,
             scale=params.scale,
         )
@@ -120,6 +135,7 @@ async def export_gif(params: ExportGifInput) -> ToolResult:
 async def export_spritesheet(params: ExportSpritesheetInput) -> ToolResult:
     """Pack same-size canvas PNGs into a single spritesheet PNG grid.
 
+    Pass project for embedded frames or frame_paths for loose PNGs.
     Frames are placed left-to-right, top-to-bottom, `columns` per row (all in
     one row if omitted), with no padding — ideal for game engines. Source
     canvases are untouched. Pass either out_path for an exact file or name for
@@ -131,8 +147,8 @@ async def export_spritesheet(params: ExportSpritesheetInput) -> ToolResult:
     "frame_width", "frame_height", "width", "height"}. On failure returns
     "Error: ...".
     """
-    frames = load_frames(params.frame_paths)
-    first = Path(params.frame_paths[0]).expanduser()
+    frames, labels, _ = load_animation_frames(params.project, params.frame_paths)
+    first = Path(params.project or labels[0]).expanduser()
     out = resolve_output(
         params.out_path,
         params.name,
@@ -155,6 +171,8 @@ async def slice_spritesheet(params: SliceSpritesheetInput) -> ToolResult:
     """Split a spritesheet PNG into individual frame canvases — the way to
     bring existing game assets in for editing or re-animation.
 
+    Pass project to store tiles inside an existing .pixelcraft project or
+    out_dir for legacy loose PNG output.
     Tiles are read left-to-right, top-to-bottom on a strict frame_width x
     frame_height grid (partial tiles at the right/bottom edges are ignored)
     and written to out_dir as '<prefix>_f00.png', '<prefix>_f01.png', ....
@@ -177,10 +195,23 @@ async def slice_spritesheet(params: SliceSpritesheetInput) -> ToolResult:
             f"{cols}x{rows} grid is {cols * rows} tiles (max {MAX_FRAMES}). "
             "Check the frame size — it is probably smaller than the sheet's real tiles."
         )
-    out_dir = Path(params.out_dir).expanduser()
-    check_output_path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    if (params.project is None) == (params.out_dir is None):
+        raise ValueError("Provide exactly one of project or legacy out_dir.")
+    dest_project = (
+        project_path(params.project, must_exist=True) if params.project is not None else None
+    )
+    out_dir = Path(params.out_dir).expanduser() if params.out_dir is not None else None
+    if dest_project is not None:
+        if project_manifest(dest_project).durations_ms and not params.overwrite:
+            raise ValueError(
+                "Project already has frames. Pass overwrite=true to replace the animation."
+            )
+        check_frame_budget((params.frame_width, params.frame_height), cols * rows)
+    if out_dir is not None:
+        check_output_path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
     written: list[str] = []
+    frames = []
     skipped = 0
     for row in range(rows):
         for col in range(cols):
@@ -195,6 +226,9 @@ async def slice_spritesheet(params: SliceSpritesheetInput) -> ToolResult:
             if params.skip_empty and tile.getchannel("A").getbbox() is None:
                 skipped += 1
                 continue
+            if out_dir is None:
+                frames.append(tile)
+                continue
             dest = out_dir / f"{params.prefix}_f{len(written):02d}.png"
             if dest.exists() and not params.overwrite:
                 raise ValueError(
@@ -203,8 +237,19 @@ async def slice_spritesheet(params: SliceSpritesheetInput) -> ToolResult:
                 )
             tile.save(dest)
             written.append(str(dest))
-    if not written:
+    if not (written or frames):
         raise ValueError("every tile in the sheet was fully transparent; nothing was written.")
+    if dest_project is not None:
+        write_project(dest_project, frames=frames, durations_ms=[params.duration_ms] * len(frames))
+        return text_result(
+            {
+                "source": params.path,
+                "project": str(dest_project),
+                "frames_written": len(frames),
+                "skipped_empty": skipped,
+                "frame_paths": [],
+            }
+        )
     return text_result(
         {
             "source": params.path,

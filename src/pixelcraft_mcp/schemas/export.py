@@ -6,12 +6,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from pixelcraft_mcp.constants import MAX_DIM, MAX_FRAMES, MAX_SCALE
 from pixelcraft_mcp.schemas.base import ResultModel
+from pixelcraft_mcp.schemas.projects import AnimationSource
 
 
 class ExportPngInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    path: str = Field(..., description="Source canvas path ending in .png")
+    path: str = Field(..., description="Source .pixelcraft project or legacy canvas PNG")
     out_path: str | None = Field(
         default=None,
         description="Exact destination path ending in .png. Pass either out_path or name; omit "
@@ -26,11 +27,9 @@ class ExportPngInput(BaseModel):
     scale: int = Field(default=8, ge=1, le=MAX_SCALE, description="Nearest-neighbor upscale factor")
 
 
-class ExportGifInput(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
-    frame_paths: list[str] = Field(
-        ...,
+class ExportGifInput(AnimationSource):
+    frame_paths: list[str] | None = Field(
+        default=None,
         min_length=2,
         max_length=MAX_FRAMES,
         description="Canvas PNGs to use as animation frames, in order. All must be the same size.",
@@ -61,15 +60,7 @@ class ExportGifInput(BaseModel):
     scale: int = Field(default=1, ge=1, le=MAX_SCALE, description="Nearest-neighbor upscale factor")
 
 
-class ExportSpritesheetInput(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
-    frame_paths: list[str] = Field(
-        ...,
-        min_length=1,
-        max_length=MAX_FRAMES,
-        description="Canvas PNGs to pack, in order. All must be the same size.",
-    )
+class ExportSpritesheetInput(AnimationSource):
     out_path: str | None = Field(
         default=None,
         description="Exact destination path ending in .png. Pass either out_path or name; omit "
@@ -95,11 +86,12 @@ class SliceSpritesheetInput(BaseModel):
     path: str = Field(..., description="Spritesheet PNG to slice")
     frame_width: int = Field(..., ge=1, le=MAX_DIM, description="Width of each frame in pixels")
     frame_height: int = Field(..., ge=1, le=MAX_DIM, description="Height of each frame in pixels")
-    out_dir: str = Field(
-        ...,
-        description="Directory to write frame PNGs into (created if missing). When the user has "
-        "not chosen a location, use a 'frames' subfolder beside the master canvas (or "
-        "'<name>_frames' when one folder holds several pieces).",
+    project: str | None = Field(
+        default=None, description="Existing project to store the sliced animation"
+    )
+    out_dir: str | None = Field(default=None, description="Legacy directory for loose frame PNGs")
+    duration_ms: int = Field(
+        default=100, ge=20, le=5000, description="Per-frame duration for project animation"
     )
     prefix: str = Field(
         default="frame",
@@ -145,7 +137,8 @@ class ExportSpritesheetResult(ResultModel):
 
 class SliceSpritesheetResult(ResultModel):
     source: str
-    out_dir: str
+    project: str | None = None
+    out_dir: str | None = None
     frames_written: int
     skipped_empty: int
     frame_paths: list[str]

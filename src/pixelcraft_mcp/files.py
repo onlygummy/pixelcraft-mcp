@@ -12,6 +12,14 @@ from typing import Any
 
 from PIL import Image as PILImage
 
+from pixelcraft_mcp.projects import (
+    PROJECT_SUFFIX,
+    is_project,
+    read_animation,
+    read_project,
+    write_project,
+)
+
 _MASTER_SIZE_RE = re.compile(r"_\d+x\d+$")
 
 
@@ -46,7 +54,7 @@ class _CanvasSession:
         key = self._key(p)
         entry = self._entries.get(key)
         if entry is None:
-            img = PILImage.open(p).convert("RGBA")
+            img = _open_canvas(p)
             before = img.copy()
             self._entries[key] = _CanvasEntry(p, img.copy(), before)
             return img, before
@@ -66,7 +74,7 @@ class _CanvasSession:
             if not entry.dirty:
                 continue
             entry.path.parent.mkdir(parents=True, exist_ok=True)
-            entry.current.save(entry.path)
+            _write_canvas(entry.path, entry.current)
             entry.dirty = False
 
 
@@ -134,7 +142,7 @@ def check_output_path(p: Path) -> None:
 
 def resolve_canvas(path: str, *, suffix: str = ".png", must_exist: bool) -> Path:
     p = Path(path).expanduser()
-    if p.suffix.lower() != suffix:
+    if p.suffix.lower() != suffix and not (suffix == ".png" and is_project(p)):
         raise ValueError(f"Path must end with '{suffix}', got '{path}'.")
     if must_exist:
         check_name(p)
@@ -224,6 +232,8 @@ def resolve_output(
     if out_path is not None and name is not None:
         raise ValueError("Pass either an explicit path or a name, not both.")
     if out_path is not None:
+        if Path(out_path).suffix.lower() != ext:
+            raise ValueError(f"Path must end with '{ext}', got '{out_path}'.")
         return resolve_canvas(out_path, suffix=ext, must_exist=False)
     candidate = named_output(name, tag=tag, ext=ext, source=source)
     return resolve_canvas(str(candidate), suffix=ext, must_exist=False)
@@ -250,7 +260,7 @@ def load_canvas(path: str) -> tuple[Path, PILImage.Image, PILImage.Image | None]
     if session is not None:
         img, before = session.load(p)
         return p, img, before
-    img = PILImage.open(p).convert("RGBA")
+    img = _open_canvas(p)
     return p, img, img.copy()
 
 
@@ -264,9 +274,27 @@ def save_canvas(p: Path, img: PILImage.Image) -> None:
     """Write an edited canvas, deferring to the session cache when active."""
     session = _CANVAS_SESSION.get()
     if session is None:
-        img.save(p)
+        _write_canvas(p, img)
     else:
         session.save(p, img)
+
+
+def _open_canvas(path: Path) -> PILImage.Image:
+    if is_project(path):
+        return read_project(path)[1]
+    with PILImage.open(path) as img:
+        return img.convert("RGBA")
+
+
+def _write_canvas(path: Path, img: PILImage.Image) -> None:
+    if is_project(path):
+        write_project(path, canvas=img)
+    else:
+        img.save(path)
+
+
+def project_path(path: str, *, must_exist: bool) -> Path:
+    return resolve_canvas(path, suffix=PROJECT_SUFFIX, must_exist=must_exist)
 
 
 def canvas_pixels(img: PILImage.Image) -> Iterable[Any]:
@@ -289,3 +317,15 @@ def load_frames(frame_paths: list[str]) -> list[PILImage.Image]:
             "Resize or recreate the mismatched frames first."
         )
     return frames
+
+
+def load_animation_frames(
+    project: str | None,
+    frame_paths: list[str] | None,
+) -> tuple[list[PILImage.Image], list[str], list[int] | None]:
+    if project is not None:
+        frames, durations = read_animation(project_path(project, must_exist=True))
+        return frames, [f"frame_{index:03d}" for index in range(len(frames))], durations
+    if not frame_paths:
+        raise ValueError("Provide a project or frame_paths.")
+    return load_frames(frame_paths), frame_paths, None

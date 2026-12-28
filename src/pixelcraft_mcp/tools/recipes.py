@@ -1,0 +1,84 @@
+"""Render a ready-to-edit sprite from a versioned recipe."""
+
+from __future__ import annotations
+
+from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.core.recipes import RECIPE_SIZE, render_sword_v1
+from pixelcraft_mcp.files import (
+    canvas_exists,
+    project_path,
+    resolve_canvas,
+    resolve_output,
+    save_canvas,
+)
+from pixelcraft_mcp.preview import ToolResult, result
+from pixelcraft_mcp.projects import PROJECT_SUFFIX, is_project, read_project, write_project
+from pixelcraft_mcp.schemas import RenderSpriteInput, RenderSpriteResult, SpriteRecipe
+
+
+def load_sprite_recipe(path: str) -> SpriteRecipe:
+    if is_project(path):
+        manifest, _ = read_project(project_path(path, must_exist=True))
+        if manifest.recipe is None:
+            raise ValueError("The source project has no saved recipe.")
+        return SpriteRecipe.model_validate(manifest.recipe)
+    source = resolve_canvas(path, suffix=".json", must_exist=True)
+    with source.open("rb") as recipe_file:
+        data = recipe_file.read(4097)
+    if len(data) > 4096:
+        raise ValueError("Recipe JSON must be at most 4096 bytes.")
+    return SpriteRecipe.model_validate_json(data)
+
+
+@tool(
+    "render_sprite",
+    RenderSpriteInput,
+    title="Render Sprite from Recipe",
+    result=RenderSpriteResult,
+    idempotent=False,
+    tags={"craft", "drawing"},
+)
+async def render_sprite(params: RenderSpriteInput) -> ToolResult:
+    """Render a deterministic 16x16 item sprite from a reusable recipe.
+
+    Version 1 supports a diagonal sword with a straight or broad blade,
+    wood, iron, or gold material, and top-left or bottom-right lighting.
+    Pass a recipe object, JSON recipe path, or a project with an embedded recipe. Change the material
+    while keeping the blade geometry, or change the light to relight it.
+
+    Saves the transparent master and canonical recipe inside a .pixelcraft
+    project. An explicit .png path selects the loose PNG workflow. Inspect the result with inspect_canvas, edit with batch,
+    and upscale with export_png. Existing outputs require overwrite=true.
+    """
+    recipe = load_sprite_recipe(params.recipe_path) if params.recipe_path else params.recipe
+    assert recipe is not None
+
+    ext = ".png" if params.path is not None and not is_project(params.path) else PROJECT_SUFFIX
+    path = resolve_output(
+        params.path,
+        params.name,
+        source=None,
+        tag=f"_{RECIPE_SIZE}x{RECIPE_SIZE}" if ext == ".png" else "",
+        ext=ext,
+    )
+    if canvas_exists(path) and not params.overwrite:
+        raise ValueError(
+            f"'{path}' already exists. Pass overwrite=true to replace it, or choose a different path."
+        )
+
+    img = render_sword_v1(recipe.blade, recipe.material, recipe.light)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if is_project(path):
+        write_project(path, canvas=img, recipe=recipe.model_dump())
+    else:
+        save_canvas(path, img)
+    return result(
+        {
+            "canvas": str(path),
+            "width": img.width,
+            "height": img.height,
+            "recipe": recipe.model_dump(),
+        },
+        img,
+        params,
+    )

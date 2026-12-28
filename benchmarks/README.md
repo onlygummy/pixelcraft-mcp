@@ -20,6 +20,22 @@ a before/after comparison at 64x64, and alignment of 12 frames at 64x64.
 PNG generation is outside the measurement. The memory column measures Python
 allocations with tracemalloc; it is not the process peak RSS.
 
+
+## Recipe image regression
+
+Run `uv run python -m benchmarks.recipes` to render a 16x16 sword in wood,
+iron, and gold through MCP. The checked-in PNGs in
+[`baselines/sprite_recipes_v1`](baselines/sprite_recipes_v1) are version 1
+pixel references. The runner checks exact pixels, repeats each render for
+determinism, checks the silhouette and one-pixel margin, and verifies that the
+three materials give distinct images with the same silhouette. It writes the
+new sprites, a JSON report, and magenta difference images for any changed
+pixels under `benchmarks/reports/`.
+
+Review visual changes at true size and with nearest-neighbor enlargement
+before updating a reference. A deliberate change to version 1 rendering
+should be considered against the recipe's reproducibility contract.
+
 ## Run
 
 Prerequisites: `uv sync`.

@@ -7,7 +7,7 @@ description: Create, edit, inspect, and animate pixel art on local PNG canvases 
 
 ## Overview
 
-pixelcraft-mcp draws pixel art onto ordinary PNG files on disk. This skill is the staged workflow and craft playbook for using its tools well. Follow the stages in order; after every stage call `view_canvas` and check the gate before moving on. The reference files carry the detailed recipes, and the `guide` tool serves the same text by topic.
+Pixelcraft keeps new artwork in a .pixelcraft project and exports PNG and GIF on request. This skill is the staged workflow and craft playbook for using its tools well. Follow the stages in order; after every stage call `inspect_canvas` and check the gate before moving on. The reference files carry the detailed recipes, and the `guide` tool serves the same text by topic.
 
 Reference lookup: when this skill is loaded, read `references/<topic>.md`; when only the `guide` tool is available, call `guide(topic='<topic>')`. Both return the same text. Topic names are listed in the Reference map below.
 
@@ -21,30 +21,35 @@ Do not use for photo editing, vector graphics, or non-pixel-art illustration.
 
 ## Prerequisites
 
-- pixelcraft-mcp server connected. A few core tools are always listed: `guide`, `palettes`, `batch`, `view_canvas`, `canvas_info`, `lint`, `finish_piece`, `define_rig`, `render_motion`, `check_loop`, `export_png`, `export_gif`, and `export_spritesheet`. For any other tool (for example `draw_rect`, `draw_polygon`, `shade_region`, or `create_canvas`), call `search_tools` with a short query to fetch its schema, then invoke it directly or through `call_tool`. Regular tools take their arguments under `params`; for a `batch` operation, search the drawing tool to get its exact `params`.
+- pixelcraft-mcp server connected. A few core tools are always listed: `guide`, `palettes`, `batch`, `render_sprite`, `inspect_canvas`, `lint`, `finish_piece`, `define_rig`, `render_motion`, `check_loop`, `export_png`, `export_gif`, and `export_spritesheet`. For any other tool (for example `draw_shape`, `shade_region`, or `create_canvas`), call `search_tools` with a short query to fetch its schema, then invoke it directly or through `call_tool`. Regular tools take their arguments under `params`; for a `batch` operation, search the drawing tool to get its exact `params`.
 - Tools write real files. Pass paths with underscores and no spaces, or use the `name` shortcut. Absolute paths are safest because relative paths resolve from the server working directory.
 
 ## Workflow
 
+For a supported item, start with `render_sprite` to create a project with an
+embedded recipe. For a custom design, pass the desired .pixelcraft `path` to
+`batch` and start with `create_canvas`. In either case, inspect with
+`inspect_canvas`, edit with `batch` and `draw_shape`, and export only the
+formats requested. Import existing assets with `import_project`.
+
 ### Stage 0: Size and plan
 
-Pick the canvas size from the sizing reference (`references/sizing.md` or `guide(topic='sizing')`). Decide ONE light direction now (default `top_left`) and keep it through every shading call. List the 2-4 materials in the subject (skin, metal, cloth, glass, and so on).
+Pick the canvas size from the sizing reference (`references/sizing.md` or
+`guide(topic='sizing')`). Decide one light direction and keep it through
+every shading call. List the materials in the subject.
 
-Name files with underscores, never spaces: master canvas `<name>_<width>x<height>.png`, scaled export `<name>@<scale>x.png`. Pass `name=` to `create_canvas`, `finish_piece`, and the export tools to build those names from a friendly base name automatically; spaces become `_` and the size or scale suffix is appended.
+Use one .pixelcraft file per piece and underscores in file names. The project
+contains the latest master canvas and optionally its recipe, rig, and frames.
+`define_rig` accepts the project as `source`; omit `rig_path` to embed the rig.
+`render_motion(project=...)` embeds the frames. Use the same project with
+`view_frames`, `check_loop`, `export_gif`, and `export_spritesheet`.
+Use `export_png` for the master. An explicit `export_path` or `out_path` takes
+precedence over the default export names.
 
-When the user has not chosen where files go, keep one work folder per piece: the master, scaled PNG/GIF exports, spritesheet, and rig JSON in the folder root, and frame PNGs from `render_motion`, `slice_spritesheet`, or hand drawing in a `frames/` subfolder beside the master. If the user names any folder or path, follow it exactly; a folder the user wants flat stays flat. When one folder holds several pieces, put each piece's frames in `<name>_frames/` instead so frame files do not clash. To keep an export in the root, pass `out_dir=<work folder>/frames` and `export_path=<work folder>/<name>@<scale>x.gif` (or `_sheet.png`) to `render_motion`; pass `name` or `out_path` in the root to `export_gif` and `export_spritesheet` when frames live in `frames/`.
-
-```text
-<work folder>/
-  <name>_<width>x<height>.png  master canvas
-  <name>@<scale>x.png          scaled PNG export
-  <name>@<scale>x.gif          GIF export
-  <name>_sheet.png             spritesheet
-  <name>_rig.json              rig JSON for animated pieces
-  frames/                      frame PNGs beside the master
-    <prefix>_f00.png
-    ...
-```
+For an existing loose PNG workflow, keep using its master path, rig JSON,
+and frame paths. Conventional names are `<name>_<width>x<height>.png` for a
+loose master, `<name>@<scale>x.png` or `.gif` for exports, and `<name>_sheet.png`
+for a spritesheet. Always follow the user's chosen paths.
 
 ### Stage 1: Palette first
 
@@ -54,14 +59,14 @@ Call `build_ramp` once per material (5 steps; 7 for the hero material). Or pick 
 
 Draw the whole subject as ONE flat dark shape. Pick the cheapest tool for each part; describing a shape beats enumerating its pixels:
 
-- angular masses (roofs, hulls, blades, mountains, wings): `draw_polygon`
-- organic contours (necks, torsos, tails, hair, flames): `draw_curve`
-- round masses: `draw_ellipse`
+- angular masses (roofs, hulls, blades, mountains, wings): `draw_shape` with `shape="polygon"`
+- organic contours (necks, torsos, tails, hair, flames): `draw_shape` with `shape="curve"`
+- round masses: `draw_shape` with `shape="ellipse"`
 - irregular detail you can sketch as text: `paint_grid`
 
 Carve concavities back out with the same tools in `'transparent'`.
 
-Gate: call `view_canvas`. Is the subject readable from shape alone? If not, fix now; nothing later can rescue a bad silhouette.
+Gate: call `inspect_canvas`. Is the subject readable from shape alone? If not, fix now; nothing later can rescue a bad silhouette.
 
 ### Stage 3: Flat colors
 
@@ -81,14 +86,14 @@ Now (not earlier) add the face, patterns, texture, and seams with `paint_grid` o
 
 ### Stage 6: Finish
 
-Default: call `finish_piece` once. It runs the closing steps in the safe order: optional palette snap, optional 1px outline (`outline_sprite`), lint fix, optional SPAA (`apply_spaa`), and optional PNG export. Use `outline='selective'` for a soft look or `outline='solid'` with a `#1a1c2c`-style color for game sprites; set `spaa=true` to soften diagonal staircases. Aim for a lint score of at least 90; if colors are over budget, call `apply_palette` with your ramps. Finish with `view_canvas` at a high scale.
+Default: call `finish_piece` once. It runs the closing steps in the safe order: optional palette snap, optional 1px outline (`outline_sprite`), lint fix, optional SPAA (`apply_spaa`), and optional PNG export. Use `outline='selective'` for a soft look or `outline='solid'` with a `#1a1c2c`-style color for game sprites; set `spaa=true` to soften diagonal staircases. Aim for a lint score of at least 90; if colors are over budget, call `apply_palette` with your ramps. Finish with `inspect_canvas` at a high scale.
 
 Manual path when you need step-by-step control: `outline_sprite`, then `apply_spaa` (leave `interior=false` under about 32px), then `lint` with `fix=true`, then `export_png`.
 
 ### Token discipline
 
 1. Batch each stage. Send a whole stage as ONE `batch` call instead of one call per operation; every separate call re-sends the conversation so far. Plan the stage, batch it, then view once.
-2. Describe shapes, don't enumerate pixels. `draw_polygon`, `draw_curve`, `draw_gradient`, `shade_region`, and `paint_grid` each replace tens to hundreds of single-pixel placements.
+2. Describe shapes, don't enumerate pixels. `draw_shape`, `draw_gradient`, `shade_region`, and `paint_grid` each replace tens to hundreds of single-pixel placements.
 3. While iterating on one detail, pass `preview_diff=true` to get back only the changed region; it implies `preview=true`.
 4. Every mutating result includes a compact `review` object (lint score, colors, issues, ready-to-run `suggest` ops). Set `review=false` to skip it on large canvases or rapid retries.
 
@@ -106,7 +111,7 @@ Symmetric subject? Draw the left half through stage 5, call `mirror_canvas`, the
 
 ## Validation
 
-1. After every workflow stage, call `view_canvas` and check that stage's gate.
+1. After every workflow stage, call `inspect_canvas` and check that stage's gate.
 2. After finishing, read `review` (or call `lint`) and target score 90 or higher with no near-duplicates, strays, or over-budget palette.
 3. Use `style_report` to compare drafts and confirm hue shift, value bands, silhouette, outline coverage, and dither share without changing the file.
 4. For animation, use the `loop` report from `render_motion` or call `check_loop` on hand-drawn frames; fix `jump` and `duplicate` seams before exporting.
@@ -127,7 +132,9 @@ Symmetric subject? Draw the left half through stage 5, call `mirror_canvas`, the
 
 ## Quick example
 
-Create a 16x16 sprite from a friendly path, draw it in one batch, then finish and export in one call:
+Use `render_sprite` with `name="gold sword"` and `recipe={"material":"gold"}` to render a 16x16 item. Inspect the master with `inspect_canvas` and keep the returned recipe to render another material later.
 
-1. `batch` with `path` set to `my_hero_16x16.png` and operations starting with `create_canvas` (`width=16`, `height=16`), then draw operations such as `draw_ellipse` and `shade_region`.
-2. `finish_piece` with the same path, `outline='selective'`, `lint_fix=true`, `spaa=true`, `export_name='my hero'`, and `export_scale=8`; it writes `my_hero@8x.png` beside the canvas and returns the review.
+For a custom 16x16 sprite:
+
+1. `batch` with `path` set to `my_hero.pixelcraft` and operations starting with `create_canvas` (`width=16`, `height=16`), then draw operations such as `draw_shape` with `shape="ellipse"` and `shade_region`.
+2. `finish_piece` with the same path, `outline='selective'`, `lint_fix=true`, `spaa=true`, `export_name='my hero'`, and `export_scale=8`; it writes `my_hero@8x.png` beside the project and returns the review.

@@ -12,7 +12,13 @@ from pixelcraft_mcp import rig
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.core.motion import loop_metrics
 from pixelcraft_mcp.exporting import write_gif, write_spritesheet
-from pixelcraft_mcp.files import check_output_path, load_canvas, resolve_canvas, resolve_rig
+from pixelcraft_mcp.files import (
+    check_output_path,
+    load_canvas,
+    project_path,
+    resolve_output,
+    resolve_rig,
+)
 from pixelcraft_mcp.preview import (
     ToolResult,
     auto_scale,
@@ -22,6 +28,7 @@ from pixelcraft_mcp.preview import (
     text_result,
     upscaled,
 )
+from pixelcraft_mcp.projects import check_frame_budget, read_project, write_project
 from pixelcraft_mcp.schemas import (
     DefineRigInput,
     DefineRigResult,
@@ -59,16 +66,25 @@ async def define_rig(params: DefineRigInput) -> ToolResult:
     with `z` so a swinging limb never tears a hole — give the torso a box that
     runs over the hips and shoulders. Read guide topic='animation' first.
 
-    In the default work folder, save the rig beside the master as
-    '<work folder>/<name>_rig.json' unless the user chose a path.
+    Set source to a .pixelcraft project and omit rig_path to embed the rig.
+    For loose PNG workflows pass an explicit rig_path ending in .json.
 
     Returns JSON {"rig", "source", "parts", "uncovered_pixels"}; plus the
     labelled preview image when preview=true. On failure returns "Error: ...".
     """
-    dest = resolve_rig(params.rig_path, must_exist=False)
-    if dest.exists() and not params.overwrite:
-        raise ValueError(f"'{dest}' already exists. Pass overwrite=true to replace it.")
-    src_p, src, _ = load_canvas(params.source)
+    embedded = params.rig_path is None
+    if embedded:
+        dest = project_path(params.source, must_exist=True)
+        manifest, src = read_project(dest)
+        src_p = dest
+        exists = manifest.rig is not None
+    else:
+        assert params.rig_path is not None
+        dest = resolve_rig(params.rig_path, must_exist=False)
+        src_p, src, _ = load_canvas(params.source)
+        exists = dest.exists()
+    if exists and not params.overwrite:
+        raise ValueError(f"A rig already exists at '{dest}'. Pass overwrite=true to replace it.")
 
     data: dict[str, Any] = {
         "source": str(src_p),
@@ -81,8 +97,11 @@ async def define_rig(params: DefineRigInput) -> ToolResult:
     }
     normalized = rig.normalize_rig(data, source_size=src.size)
 
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps(normalized, indent=2))
+    if embedded:
+        write_project(dest, rig=normalized)
+    else:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(json.dumps(normalized, indent=2))
 
     fw, fh = rig.frame_size(normalized, src)
     payload: dict[str, Any] = {
@@ -142,24 +161,38 @@ async def render_motion(params: RenderMotionInput) -> ToolResult:
     call. Start from a preset and adjust with `custom` rather than authoring
     channels from scratch.
 
-    Frames are written to out_dir as '<prefix>_f00.png', ... and returned in
-    order. When the user has not chosen a location, pass out_dir as the
-    'frames' subfolder beside the master canvas (or '<name>_frames' when one
-    folder holds several pieces), and point export_path at the work folder root
-    so the GIF or spritesheet lands beside the master, not inside 'frames'.
+    Pass project to render from its embedded rig and store frames with their
+    timings in that same file. For a legacy rig_path and out_dir, write loose
+    PNGs in order as '<prefix>_f00.png', ... instead.
     Returns JSON {"rig", "source", "motion", "frames", "out_dir",
     "frame_paths", "loop"} plus "exported"/"export_kind" when export is set;
     plus a filmstrip image when preview=true. On failure returns "Error: ...".
     """
-    rig_p = resolve_rig(params.rig_path, must_exist=True)
-    rig_data = rig.load_rig(rig_p)
-
-    source = params.source or rig_data.get("source")
-    if not source:
-        raise ValueError(
-            f"rig '{rig_p}' records no source canvas. Pass source=<sprite.png> explicitly."
-        )
-    src_p, src, _ = load_canvas(source)
+    project = None
+    if params.project is not None:
+        if params.rig_path is not None or params.out_dir is not None or params.source is not None:
+            raise ValueError("Provide project alone, or use legacy rig_path and out_dir.")
+        project = project_path(params.project, must_exist=True)
+        manifest, src = read_project(project)
+        if manifest.rig is None:
+            raise ValueError("Project has no rig. Call define_rig with the project as source.")
+        if manifest.durations_ms and not params.overwrite:
+            raise ValueError(
+                "Project already has frames. Pass overwrite=true to replace the animation."
+            )
+        rig_data = manifest.rig
+        rig_p = src_p = project
+    else:
+        if params.rig_path is None or params.out_dir is None:
+            raise ValueError("Provide project or both legacy rig_path and out_dir.")
+        rig_p = resolve_rig(params.rig_path, must_exist=True)
+        rig_data = rig.load_rig(rig_p)
+        source = params.source or rig_data.get("source")
+        if not source:
+            raise ValueError(
+                f"rig '{rig_p}' records no source canvas. Pass source=<sprite.png> explicitly."
+            )
+        src_p, src, _ = load_canvas(source)
     rig_data = rig.normalize_rig(rig_data, source_size=src.size)
 
     motion = rig.resolve_motion(params.motion, params.custom)
@@ -178,30 +211,45 @@ async def render_motion(params: RenderMotionInput) -> ToolResult:
     if driven and not driven & known:
         missing = sorted(driven)
 
-    out_dir = Path(params.out_dir).expanduser()
-    check_output_path(out_dir)
-    paths = [out_dir / f"{params.prefix}_f{i:02d}.png" for i in range(count)]
-    if not params.overwrite:
-        clashes = [p.name for p in paths if p.exists()]
-        if clashes:
+    out_dir = None
+    paths = []
+    if project is None:
+        assert params.out_dir is not None
+        out_dir = Path(params.out_dir).expanduser()
+        check_output_path(out_dir)
+        paths = [out_dir / f"{params.prefix}_f{i:02d}.png" for i in range(count)]
+        if not params.overwrite and (clashes := [p.name for p in paths if p.exists()]):
             raise ValueError(
                 f"{len(clashes)} frame file(s) already exist in '{out_dir}' "
                 f"(e.g. {clashes[0]}). Pass overwrite=true, or use a different prefix."
             )
+    else:
+        check_frame_budget(rig.frame_size(rig_data, src), count)
+
+    # Resolve export paths before writing frames, including invalid extensions.
+    out_file = None
+    if params.export is not None:
+        suffix = ".gif" if params.export == MotionExportKind.GIF else ".png"
+        target = params.export_path
+        if target is None and out_dir is not None:
+            target = str(out_dir / f"{params.prefix}{suffix}")
+        tag = f"@{params.export_scale}x" if suffix == ".gif" else "_sheet"
+        out_file = resolve_output(target, None, source=project, tag=tag, ext=suffix)
 
     images = rig.render_cycle(
         src, rig_data, motion_parts, count, ground=ground, lift=motion["lift"]
     )
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for img, path in zip(images, paths, strict=True):
-        img.save(path)
+    if project is not None:
+        write_project(project, frames=images, durations_ms=[params.duration_ms] * len(images))
+    else:
+        assert out_dir is not None
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for img, path in zip(images, paths, strict=True):
+            img.save(path)
 
     exported: str | None = None
     export_kind: str | None = None
-    if params.export is not None:
-        suffix = ".gif" if params.export == MotionExportKind.GIF else ".png"
-        target = params.export_path or str(out_dir / f"{params.prefix}{suffix}")
-        out_file = resolve_canvas(target, suffix=suffix, must_exist=False)
+    if out_file is not None and params.export is not None:
         if params.export == MotionExportKind.GIF:
             write_gif(
                 images,
@@ -223,16 +271,22 @@ async def render_motion(params: RenderMotionInput) -> ToolResult:
         "frames": count,
         "frame_size": f"{fw}x{fh}",
         "ground_lock": ground,
-        "out_dir": str(out_dir),
+        "out_dir": str(out_dir) if out_dir is not None else None,
         "frame_paths": [str(p) for p in paths],
-        "loop": loop_metrics(images, [p.name for p in paths]),
+        "loop": loop_metrics(
+            images, [p.name for p in paths] or [f"frame_{i:03d}" for i in range(count)]
+        ),
         "next": (
             f"{export_kind} exported to {exported}; check loop.issues, then share the result"
             if exported is not None
+            else "Use export_gif or export_spritesheet with the project path"
+            if project is not None
             else "export_gif with these frame_paths (duration_ms 100-125 reads as walking "
             "speed), or pass export='gif' here to do it in one call"
         ),
     }
+    if project is not None:
+        payload["project"] = str(project)
     if exported is not None:
         payload["exported"] = exported
         payload["export_kind"] = export_kind

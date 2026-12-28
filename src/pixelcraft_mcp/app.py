@@ -26,27 +26,24 @@ from pixelcraft_mcp.skills import build_skill
 from pixelcraft_mcp.version import package_version
 
 INSTRUCTIONS = """\
-pixelcraft-mcp draws pixel art onto ordinary PNG files on disk.
-Read guide(topic='workflow') before starting a new piece; other topics cover
-sizing, color, shading, dithering, materials, characters, scenes, and animation.
-A few core workflow tools are always listed. For any other tool, call
-search_tools with a short natural-language query to fetch its schema, then
-invoke it directly or through call_tool. Use batch to send a whole drawing
-stage in one call; operations run in order and share the canvas path. Use
-draw_shape for geometric primitives and inspect_canvas for a combined palette
-and canvas view, including optional pixel geometry measurements. Use
-plan_frame_alignment to calculate frame shifts and compare_canvas to verify
-edits between two PNG versions. Pass
-preview=true to see the result; preview_diff=true implies preview and shows
-only the changed region. Colors are hex (#1a1c2c), CSS names (crimson), or
-transparent. File and folder names never contain spaces: use underscores and
-name masters '<name>_<width>x<height>.png', scaled exports '<name>@<scale>x.png'.
-Pass name= to create and export tools to build these names from a friendly base
-name (spaces become '_' and the size or scale suffix is appended). When the
-user has not chosen where files go, keep one work folder per piece: the master,
-scaled PNG/GIF exports, spritesheet, and rig JSON in the folder root, and frame
-PNGs in a 'frames' subfolder beside the master. If the user names any folder or
-path, follow it exactly.
+Pixelcraft keeps new work in a .pixelcraft project. One project holds the latest
+master canvas, an optional sprite recipe and rig, and one ordered animation.
+Read guide(topic='workflow') before starting a new piece. Use render_sprite
+with a recipe and name to create a project, or start a batch with create_canvas
+and an explicit .pixelcraft path for a custom sprite. Use import_project to
+migrate loose PNGs, a recipe, a rig, or frames without changing the source files.
+
+Inspect the same path with inspect_canvas, edit it with batch and draw_shape,
+then use finish_piece or export_png when explicitly exporting a PNG.
+Batch operations share the project path. Preview and inspection do not create
+output files. Define a rig with the project as source, then use render_motion
+with project to embed frames. Pass project to view_frames, check_loop,
+export_gif, or export_spritesheet. Use compare_canvas for before/after versions
+and search_tools to discover additional tools. Regular tools take params.
+
+Legacy PNG masters, rig JSON files, and loose frame paths remain supported.
+Use underscores in paths. Name exported PNGs or GIFs '<name>@<scale>x' and
+sheets '<name>_sheet.png' when the user has not picked a name.
 Tool failures return text starting with 'Error: '.
 """
 
@@ -56,8 +53,8 @@ CORE_TOOLS = [
     "guide",
     "palettes",
     "batch",
-    "view_canvas",
-    "canvas_info",
+    "render_sprite",
+    "inspect_canvas",
     "lint",
     "finish_piece",
     "define_rig",

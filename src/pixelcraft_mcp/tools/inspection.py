@@ -12,7 +12,7 @@ from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.core import analysis
 from pixelcraft_mcp.core.color import color_hex
 from pixelcraft_mcp.core.grid import ascii_view as render_ascii_grid
-from pixelcraft_mcp.files import load_canvas
+from pixelcraft_mcp.files import load_canvas, project_path
 from pixelcraft_mcp.imageops import color_counts
 from pixelcraft_mcp.preview import (
     ToolResult,
@@ -23,6 +23,7 @@ from pixelcraft_mcp.preview import (
     preview_image,
     text_result,
 )
+from pixelcraft_mcp.projects import is_project, read_project
 from pixelcraft_mcp.schemas import (
     AsciiRegion,
     CanvasInfoResult,
@@ -144,7 +145,12 @@ async def inspect_canvas(params: InspectCanvasInput) -> ToolResult:
     transparent gutters, weak color contrast along shared edges, opposing
     tile seams, and mirror symmetry. Use tile_preview for a 3x3 tiling.
     """
-    path, img, _ = load_canvas(params.path)
+    manifest = None
+    if is_project(params.path):
+        path = project_path(params.path, must_exist=True)
+        manifest, img = read_project(path)
+    else:
+        path, img, _ = load_canvas(params.path)
     if (
         params.components
         or params.sheet_regions
@@ -155,6 +161,13 @@ async def inspect_canvas(params: InspectCanvasInput) -> ToolResult:
     ):
         check_analysis_size(img)
     payload = _canvas_info(path, img, params.top_n)
+    if manifest is not None:
+        payload["project"] = {
+            "version": manifest.version,
+            "recipe": manifest.recipe,
+            "has_rig": manifest.rig is not None,
+            "frames": len(manifest.durations_ms),
+        }
     if params.ascii_region is not None:
         payload["ascii"] = ascii_region(img, params.ascii_region)
     if params.components or params.sheet_regions:

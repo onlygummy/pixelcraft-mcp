@@ -1,12 +1,12 @@
 # Tools
 
-This page lists the 46 registered tools grouped by purpose, explains how clients
+This page lists the 48 registered tools grouped by purpose, explains how clients
 discover them, and describes the conventions shared by all tools.
 
 ## Tool discovery
 
-The server registers 46 tools. A client listing shows the 13 core workflow
-tools (`guide`, `palettes`, `batch`, `view_canvas`, `canvas_info`, `lint`,
+The server registers 48 tools. A client listing shows the 13 core workflow
+tools (`guide`, `palettes`, `batch`, `render_sprite`, `inspect_canvas`, `lint`,
 `finish_piece`, `define_rig`, `render_motion`, `check_loop`, `export_png`,
 `export_gif`, `export_spritesheet`) plus `search_tools` and `call_tool`, for
 15 visible tools. Hidden tool schemas cost tokens only when searched.
@@ -25,9 +25,75 @@ regular tool, put its parameters under `params` inside `arguments`:
 }
 ```
 
-All 46 tools remain callable. Calling a hidden tool directly still works, but
+All 48 tools remain callable. Calling a hidden tool directly still works, but
 FastMCP clients log a warning that the tool is not listed; calling it through
 `call_tool` avoids the warning.
+
+## Recommended sprite workflow
+
+1. Use `render_sprite` to create a supported item as a transparent master PNG
+   in a .pixelcraft project. For a custom design, start `batch` with `create_canvas`
+   and point the batch at a new .pixelcraft path.
+2. Use `inspect_canvas` for the preview and palette. Add pixel measurements
+   or an ASCII region when you need exact coordinates.
+3. Edit with `batch`, using `draw_shape` for geometric primitives. Use
+   `finish_piece` or `export_png` when the true-size sprite is ready to export.
+
+The individual drawing commands and the earlier `view_canvas`, `canvas_info`,
+and `ascii_view` remain available for existing clients. New workflows can use
+`draw_shape` and `inspect_canvas` as the shared entry points.
+
+### Render a recipe
+
+`render_sprite` version 1 renders a 16x16 diagonal sword. Choose a `straight`
+or `broad` blade, `wood`, `iron`, or `gold` material, and lighting from
+`top_left` or `bottom_right`. Material and light preserve the silhouette.
+The PNG has a transparent background and a one-pixel margin.
+
+```json
+{
+  "params": {
+    "name": "gold sword",
+    "recipe": {
+      "version": 1,
+      "template": "sword",
+      "blade": "straight",
+      "material": "gold",
+      "light": "top_left"
+    },
+    "preview": true
+  }
+}
+```
+
+The example writes `gold_sword.pixelcraft` with the master and recipe embedded.
+Return to that same path for inspection, edits, and export. Rerender deliberately
+by setting `recipe_path` to a saved project or JSON recipe; use
+`overwrite: true` to replace the master of an existing project. Opening or
+inspecting a project uses the edited master and does not rerender it. An explicit
+`path` ending in .png selects legacy loose PNG output.
+
+## Project files and exports
+
+A .pixelcraft project is a versioned ZIP containing the latest true-size master,
+an optional recipe and rig, and one ordered animation with per-frame durations.
+Tools never extract the archive to a work folder. Editing the master leaves the
+stored frames intact; rerun `render_motion` with `overwrite: true` when you want
+to replace that animation after editing. Direct drawing targets the master.
+
+| Task | Project workflow |
+| --- | --- |
+| Start custom work | `create_canvas(path="hero.pixelcraft", width=16, height=16)`, directly or as the first operation of a batch on that path. |
+| Migrate loose files | `import_project` copies a master PNG and optionally a recipe JSON, rig JSON, and ordered frame PNGs. Source files stay available. |
+| Rig and animate | `define_rig(source="hero.pixelcraft", parts=[...])` embeds the rig. `render_motion(project="hero.pixelcraft", motion="bob")` embeds frames without writing loose PNGs. |
+| Import frames from a sheet | `slice_spritesheet(path="sheet.png", project="hero.pixelcraft", ...)` stores frames in the existing project. |
+| Inspect | `inspect_canvas(path="hero.pixelcraft")` reports master pixels and project contents. `view_frames(project="hero.pixelcraft")` and `check_loop(project="hero.pixelcraft")` read the stored sequence. |
+| Export | `export_png(path="hero.pixelcraft")` writes the master. `export_gif(project="hero.pixelcraft")` uses saved frame timings by default, and `export_spritesheet(project="hero.pixelcraft")` writes a grid PNG. |
+
+Existing PNG-path, rig JSON, and frame-list calls continue to work. A project
+currently stores one animation at a time. Export preview results are MCP
+content; only explicit exports write standalone deliverables.
+
 
 ## Craft (color, shading, knowledge)
 

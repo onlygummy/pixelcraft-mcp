@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from pixelcraft_mcp.constants import MAX_DIM, MAX_FRAMES, MAX_SCALE
 from pixelcraft_mcp.schemas.base import CanvasOp, CanvasResult, PreviewCanvasResult, ResultModel
+from pixelcraft_mcp.schemas.projects import AnimationSource
 
 
 class DuplicateCanvasInput(BaseModel):
@@ -145,11 +146,9 @@ class OnionViewInput(BaseModel):
     )
 
 
-class ViewFramesInput(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
-    frame_paths: list[str] = Field(
-        ...,
+class ViewFramesInput(AnimationSource):
+    frame_paths: list[str] | None = Field(
+        default=None,
         min_length=1,
         max_length=64,
         description="Same-size canvas PNGs to lay out as a filmstrip, in order",
@@ -165,11 +164,9 @@ class ViewFramesInput(BaseModel):
     )
 
 
-class CheckLoopInput(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
-    frame_paths: list[str] = Field(
-        ...,
+class CheckLoopInput(AnimationSource):
+    frame_paths: list[str] | None = Field(
+        default=None,
         min_length=2,
         max_length=MAX_FRAMES,
         description="Same-size canvas PNGs forming one loop, in playback order",
