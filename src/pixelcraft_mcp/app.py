@@ -34,7 +34,9 @@ search_tools with a short natural-language query to fetch its schema, then
 invoke it directly or through call_tool. Use batch to send a whole drawing
 stage in one call; operations run in order and share the canvas path. Use
 draw_shape for geometric primitives and inspect_canvas for a combined palette
-and canvas view. Pass
+and canvas view, including optional pixel geometry measurements. Use
+plan_frame_alignment to calculate frame shifts and compare_canvas to verify
+edits between two PNG versions. Pass
 preview=true to see the result; preview_diff=true implies preview and shows
 only the changed region. Colors are hex (#1a1c2c), CSS names (crimson), or
 transparent. File and folder names never contain spaces: use underscores and

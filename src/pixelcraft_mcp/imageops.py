@@ -101,3 +101,13 @@ def ghost(
         out = img.copy()
     out.putalpha(faded)
     return out
+
+
+def changed_mask(before: PILImage.Image, after: PILImage.Image) -> PILImage.Image:
+    """L mask, nonzero wherever any channel differs. getbbox() on RGBA looks
+    only at alpha, so a color-only edit would otherwise read as no change."""
+    bands = ImageChops.difference(before, after).split()
+    mask = bands[0]
+    for band in bands[1:]:
+        mask = ImageChops.lighter(mask, band)
+    return mask

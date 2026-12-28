@@ -18,9 +18,10 @@ from typing import Any
 from fastmcp.tools import ToolResult
 from fastmcp.utilities.types import Image
 from PIL import Image as PILImage
-from PIL import ImageChops, ImageDraw, ImageFont
+from PIL import ImageDraw, ImageFont
 
 from pixelcraft_mcp.constants import MAX_SCALE, VIEW_TARGET
+from pixelcraft_mcp.imageops import changed_mask as changed_mask
 from pixelcraft_mcp.review import review_canvas
 
 _QUIET_RESULTS: ContextVar[bool] = ContextVar("pixelcraft_quiet_results", default=False)
@@ -143,16 +144,6 @@ def gridded(img: PILImage.Image, scale: int) -> PILImage.Image:
 DIFF_PAD = 2
 DIFF_FULL_FRACTION = 0.7  # a diff this large is not worth cropping
 DIFF_VIEW_TARGET = 160  # diffs render small on purpose, that is the token saving
-
-
-def changed_mask(before: PILImage.Image, after: PILImage.Image) -> PILImage.Image:
-    """L mask, nonzero wherever any channel differs. getbbox() on RGBA looks
-    only at alpha, so a color-only edit would otherwise read as no change."""
-    bands = ImageChops.difference(before, after).split()
-    mask = bands[0]
-    for band in bands[1:]:
-        mask = ImageChops.lighter(mask, band)
-    return mask
 
 
 def diff_view(
