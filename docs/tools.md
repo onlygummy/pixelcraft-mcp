@@ -1,17 +1,15 @@
 # Tools
 
-This page lists the 42 registered tools grouped by purpose, explains how clients
+This page lists the 44 registered tools grouped by purpose, explains how clients
 discover them, and describes the conventions shared by all tools.
 
 ## Tool discovery
 
-The server registers 42 tools. A client listing shows the 13 core workflow
+The server registers 44 tools. A client listing shows the 13 core workflow
 tools (`guide`, `palettes`, `batch`, `view_canvas`, `canvas_info`, `lint`,
 `finish_piece`, `define_rig`, `render_motion`, `check_loop`, `export_png`,
 `export_gif`, `export_spritesheet`) plus `search_tools` and `call_tool`, for
-15 visible tools. The full 42-tool surface is about 34k tokens because tool
-descriptions carry craft guidance; the visible 15 take about 11k tokens,
-roughly 67% less. Hidden tool schemas cost tokens only when searched.
+15 visible tools. Hidden tool schemas cost tokens only when searched.
 
 `search_tools` takes a top-level `query` argument, for example
 `{"query": "draw a rectangle"}`, and returns Markdown schemas for up to 5
@@ -27,7 +25,7 @@ regular tool, put its parameters under `params` inside `arguments`:
 }
 ```
 
-All 42 tools remain callable. Calling a hidden tool directly still works, but
+All 44 tools remain callable. Calling a hidden tool directly still works, but
 FastMCP clients log a warning that the tool is not listed; calling it through
 `call_tool` avoids the warning.
 
@@ -56,12 +54,25 @@ FastMCP clients log a warning that the tool is not listed; calling it through
 | Tool | Purpose |
 | --- | --- |
 | `create_canvas` | New PNG up to 1024x1024, any background or transparent; `name` builds `<name>_<width>x<height>.png` |
+| `draw_shape` | One entry point for line, rectangle, ellipse, polygon, and Bézier curve. Also accepted as a `batch` operation. |
 | `draw_pixels` | Batch-set pixels, with per-point colors |
 | `draw_line`, `draw_rect`, `draw_ellipse` | Shape primitives, filled or outlined |
 | `flood_fill` | Paint-bucket fill of a contiguous region |
 | `replace_color` | Exact-match palette swap |
 | `apply_palette` | Snap all colors to the nearest entry of a palette |
 | `outline_sprite` | Auto 1px outline: solid, or selective darkened neighbor colors |
+
+Use `draw_shape` with the same geometry parameters as the individual drawing
+tools and a `shape` value of `line`, `rect`, `ellipse`, `polygon`, or `curve`.
+For a direct call, include the canvas `path` under `params`. In `batch`, the
+operation inherits the batch path:
+
+```json
+{
+  "op": "draw_shape",
+  "params": {"shape": "ellipse", "x": 4, "y": 4, "width": 8, "height": 8, "color": "crimson"}
+}
+```
 
 ## Canvas surgery
 
@@ -92,6 +103,7 @@ FastMCP clients log a warning that the tool is not listed; calling it through
 
 | Tool | Purpose |
 | --- | --- |
+| `inspect_canvas` | Dimensions and palette plus a PNG preview by default. Set `image: false` for text only and supply `ascii_region` for a coordinate-labeled character grid. |
 | `view_canvas` | Render the canvas; `grid: true` adds labeled 8px coordinate gridlines |
 | `canvas_info` | Dimensions and palette report without rendering |
 | `export_png` | Nearest-neighbor upscaled PNG export; `name` builds `<name>@<scale>x.png`, or the source canvas derives the name |

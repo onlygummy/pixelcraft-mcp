@@ -217,16 +217,19 @@ class SpaaInput(CanvasOp):
     )
 
 
-class AsciiViewInput(BaseModel):
+class AsciiRegion(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    path: str = Field(..., description="Canvas file path ending in .png")
     x: int = Field(default=0, ge=0, description="Region left edge X")
     y: int = Field(default=0, ge=0, description="Region top edge Y")
     width: int | None = Field(default=None, ge=1, description="Region width; omit for full canvas")
     height: int | None = Field(
         default=None, ge=1, description="Region height; omit for full canvas"
     )
+
+
+class AsciiViewInput(AsciiRegion):
+    path: str = Field(..., description="Canvas file path ending in .png")
 
 
 class MirrorDirection(StrEnum):

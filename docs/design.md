@@ -55,14 +55,14 @@ draw well.
 
 ### Tool discovery
 
-MCP clients send the whole visible tool list on every request, so the full
-42-tool surface measured 134,733 characters (about 34k tokens) before the model
-did anything. `app.py` registers all 42 tools and attaches FastMCP's
+MCP clients send the whole visible tool list on every request. In the
+original 42-tool measurement, the full list took 134,733 characters (about 34k
+tokens). The server now registers 44 tools and `app.py` attaches FastMCP's
 `BM25SearchTransform(max_results=5, always_visible=CORE_TOOLS,
 search_result_serializer=serialize_tools_for_output_markdown)`. `CORE_TOOLS`
 names 13 always-visible workflow tools; with the transform's synthetic
-`search_tools` and `call_tool`, the visible listing is 15 tools and measures
-44,862 characters (about 11k tokens), roughly 67% less. Hidden tool schemas
+`search_tools` and `call_tool`, the listing has 15 tools. The original visible listing measured 44,862
+characters (about 11k tokens), roughly 67% less. Hidden tool schemas
 cost tokens only when searched.
 
 Considered options:
@@ -71,7 +71,7 @@ Considered options:
 - FastMCP experimental Code Mode: needs the extra `monty` dependency and a
   sandbox, and overlaps the existing `batch` tool.
 - Strip output schemas globally with `ResponseLimitingMiddleware`: breaks the
-  42-tool outputSchema contract.
+  outputSchema contract.
 - Cache responses globally: stale after mutations or external file edits.
 
 A client that calls a hidden tool directly still works, but the FastMCP client

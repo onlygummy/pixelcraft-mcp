@@ -12,7 +12,6 @@ from pixelcraft_mcp.core.color import build_ramp as build_color_ramp
 from pixelcraft_mcp.core.color import color_hex, parse_color
 from pixelcraft_mcp.core.curves import bezier_points
 from pixelcraft_mcp.core.gradient import paint_gradient
-from pixelcraft_mcp.core.grid import ascii_view as render_ascii_grid
 from pixelcraft_mcp.core.grid import paint_grid as paint_ascii_grid
 from pixelcraft_mcp.core.lint import lint as lint_image
 from pixelcraft_mcp.core.metrics import style_report as measure_style
@@ -59,6 +58,7 @@ from pixelcraft_mcp.schemas import (
     StyleReportInput,
     StyleReportResult,
 )
+from pixelcraft_mcp.tools.inspection import ascii_region
 
 
 @tool(
@@ -415,14 +415,7 @@ async def ascii_view(params: AsciiViewInput) -> str:
     Returns the grid + legend as plain text. On failure returns "Error: ...".
     """
     _, img, _ = load_canvas(params.path)
-    w = params.width if params.width is not None else img.width - params.x
-    h = params.height if params.height is not None else img.height - params.y
-    if params.x + w > img.width or params.y + h > img.height or w < 1 or h < 1:
-        raise ValueError(
-            f"region {w}x{h} at ({params.x},{params.y}) exceeds the "
-            f"{img.width}x{img.height} canvas."
-        )
-    return render_ascii_grid(img, (params.x, params.y, w, h))
+    return ascii_region(img, params)
 
 
 @tool(

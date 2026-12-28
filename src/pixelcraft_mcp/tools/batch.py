@@ -36,7 +36,7 @@ async def batch(params: BatchInput) -> ToolResult:
     repeat it.
 
     Each entry is {"op": "<name>", "params": {...}} where <name> is a tool name:
-    create_canvas, draw_pixels, draw_line, draw_rect, draw_ellipse,
+    create_canvas, draw_pixels, draw_shape, draw_line, draw_rect, draw_ellipse,
     draw_polygon, draw_curve, draw_gradient, paint_grid, flood_fill,
     replace_color, shade_region, apply_palette, outline_sprite, apply_spaa,
     mirror_canvas, copy_region, shift_canvas, transform_canvas, resize_canvas,
@@ -45,7 +45,7 @@ async def batch(params: BatchInput) -> ToolResult:
     create_canvas must be the first operation; it lets one batch create, draw,
     finish, and export a whole piece in a single call.
 
-    Example: [{"op": "draw_ellipse", "params": {"x": 4, "y": 4, "width": 24,
+    Example: [{"op": "draw_shape", "params": {"shape": "ellipse", "x": 4, "y": 4, "width": 24,
     "height": 24, "color": "#c22e2e"}}, {"op": "shade_region", "params":
     {"mode": "sphere", "light": "top_left"}}]
 

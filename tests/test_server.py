@@ -23,9 +23,9 @@ from pixelcraft_mcp.preview import review_canvas
 from pixelcraft_mcp.server import mcp
 from pixelcraft_mcp.skills import SKILL_NAME
 
-EXPECTED_TOOL_COUNT = 42
+EXPECTED_TOOL_COUNT = 44
 EXPECTED_VISIBLE_TOOL_COUNT = len(CORE_TOOLS) + 2
-EXPECTED_OUTPUT_SCHEMA_TOOLS = 42
+EXPECTED_OUTPUT_SCHEMA_TOOLS = 44
 CAPABILITY_TAGS = {
     "craft",
     "drawing",
@@ -97,6 +97,124 @@ def tool_tags():
     return asyncio.run(run())
 
 
+class UnifiedToolsTest(unittest.TestCase):
+    def setUp(self):
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.path = Path(folder) / "drawing.png"
+        self.legacy = Path(folder) / "legacy.png"
+
+    def test_shape_matches_existing_tools_directly_and_through_batch(self):
+        line = {"x0": -2, "y0": 1, "x1": 7, "y1": 5}
+        bounds = {"x": 1, "y": 2, "width": 6, "height": 5, "filled": False}
+        curve = {**line, "cx": 2, "cy": 7}
+        cases = [
+            ("line", {**line, "thickness": 2}),
+            ("rect", bounds),
+            ("ellipse", bounds),
+            ("polygon", {"points": [{"x": 0, "y": 2}, {"x": 5, "y": 0}, {"x": 8, "y": 8}]}),
+            ("curve", curve),
+            ("curve", {**curve, "cx2": 5, "cy2": 1}),
+        ]
+        for shape, geometry in cases:
+            with self.subTest(shape=shape, geometry=geometry):
+                background = Image.new("RGBA", (16, 16))
+                background.save(self.path)
+                background.save(self.legacy)
+                args = {**geometry, "color": "#c22e2e"}
+                legacy = call(f"draw_{shape}", {"path": str(self.legacy), **args})
+                drawn = call("draw_shape", {"path": str(self.path), "shape": shape, **args})
+                self.assertEqual(
+                    drawn.structured_content,
+                    {**legacy.structured_content, "canvas": str(self.path)},
+                )
+                with Image.open(self.legacy) as expected, Image.open(self.path) as actual:
+                    self.assertEqual(actual.tobytes(), expected.tobytes())
+                background.save(self.path)
+                batched = call(
+                    "batch",
+                    {
+                        "path": str(self.path),
+                        "operations": [{"op": "draw_shape", "params": {"shape": shape, **args}}],
+                    },
+                )
+                self.assertEqual(batched.structured_content["ok"], 1)
+                with Image.open(self.legacy) as expected, Image.open(self.path) as actual:
+                    self.assertEqual(actual.tobytes(), expected.tobytes())
+
+    def test_shape_validation_keeps_canvas_unchanged(self):
+        Image.new("RGBA", (16, 16)).save(self.path)
+        before = self.path.read_bytes()
+        cases = [
+            {"shape": "triangle"},
+            {"shape": "rect", "x": 0, "y": 0, "width": 1, "height": 0},
+            {"shape": "line", "x0": 0, "y0": 0, "x1": 4, "y1": 4, "filled": False},
+            {"shape": "curve", "x0": 0, "y0": 0, "x1": 4, "y1": 4, "cx": 1, "cy": 3, "cx2": 2},
+        ]
+        for args in cases:
+            with self.subTest(args=args):
+                direct = call("draw_shape", {"path": str(self.path), **args}, raise_on_error=False)
+                self.assertTrue(direct.is_error)
+                batch = call(
+                    "batch",
+                    {
+                        "path": str(self.path),
+                        "operations": [{"op": "draw_shape", "params": args}],
+                    },
+                )
+                self.assertEqual(batch.structured_content["ok"], 0)
+                self.assertIn("draw_shape", batch.structured_content["failed"][0])
+                self.assertEqual(self.path.read_bytes(), before)
+
+    def test_shape_proxy_preserves_preview_diff_and_review_flag(self):
+        Image.new("RGBA", (16, 16)).save(self.path)
+        drawn = call_args(
+            "call_tool",
+            {
+                "name": "draw_shape",
+                "arguments": {
+                    "params": {
+                        "path": str(self.path),
+                        "shape": "rect",
+                        "x": 1,
+                        "y": 2,
+                        "width": 2,
+                        "height": 2,
+                        "preview_diff": True,
+                        "review": False,
+                    }
+                },
+            },
+        )
+        self.assertTrue(any(item.type == "image" for item in drawn.content))
+        self.assertIn("changed region", drawn.content[0].text)
+        self.assertNotIn('"review"', drawn.content[0].text)
+
+    def test_inspection_combines_existing_views_without_editing_canvas(self):
+        img = Image.new("RGBA", (16, 16))
+        img.putpixel((1, 2), (194, 46, 46, 255))
+        img.save(self.path)
+        before = self.path.read_bytes()
+        args = {"path": str(self.path), "top_n": 2}
+        region = {"x": 1, "y": 2, "width": 2, "height": 2}
+        info = call("canvas_info", args).structured_content
+        ascii_view = call("ascii_view", {"path": str(self.path), **region})
+        options = {"scale": 4, "grid": True}
+        rendered = call("view_canvas", {"path": str(self.path), **options})
+        combined = call("inspect_canvas", {**args, **options, "ascii_region": region})
+        self.assertEqual(
+            combined.structured_content,
+            {**info, **options, "ascii": ascii_view.content[0].text},
+        )
+        self.assertEqual(combined.content[1].data, rendered.content[1].data)
+        text_only = call("inspect_canvas", {**args, "image": False})
+        self.assertEqual(text_only.structured_content, info)
+        self.assertEqual([item.type for item in text_only.content], ["text"])
+        invalid = call("inspect_canvas", {**args, "ascii_region": {"x": 16}}, raise_on_error=False)
+        self.assertTrue(invalid.is_error)
+        self.assertIn("exceeds", invalid.content[0].text)
+        self.assertEqual(self.path.read_bytes(), before)
+
+
 class ToolSurfaceTest(unittest.TestCase):
     def test_registers_all_tools(self):
         tools = registered_tools()
@@ -148,6 +266,18 @@ class ToolSurfaceTest(unittest.TestCase):
             body = "\n".join(getattr(item, "text", "") for item in created.content)
             self.assertIn('"width": 4', body)
             self.assertTrue(canvas.exists())
+
+    def test_search_finds_unified_drawing_and_inspection(self):
+        queries = {
+            "draw a rectangle": "draw_shape",
+            "draw an ellipse": "draw_shape",
+            "draw a Bézier curve": "draw_shape",
+            "inspect canvas palette and preview": "inspect_canvas",
+        }
+        for query, name in queries.items():
+            with self.subTest(query=query):
+                found = call_args("search_tools", {"query": query})
+                self.assertIn(f"### {name}", found.content[0].text)
 
     def test_output_schemas_describe_data_payloads(self):
         tools = {t.name: t for t in registered_tools()}
