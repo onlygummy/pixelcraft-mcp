@@ -4,12 +4,14 @@
     {
       "id": "human/female",
       "category": "human",
+      "style": "chibi-pixel",
       "name": "Female Human",
-      "description": "Front-facing, fully clothed 16x32 pixel character with customizable skin, hair and outfit palettes.",
+      "description": "Chibi female human, 16x32, right-facing three-quarter pixel sprite with an oversized head and short body.",
       "tags": [
         "character",
         "female",
-        "front-view",
+        "three-quarter",
+        "chibi",
         "pixel-art"
       ],
       "version": 1,
@@ -35,7 +37,7 @@
           ]
         },
         "outfit": {
-          "default": "blue",
+          "default": "red",
           "options": [
             "blue",
             "red",
@@ -43,17 +45,19 @@
           ]
         }
       },
-      "sha256": "ec6b58b371f8840a1b534945eb3f57caca067acb338911add1f6f6b151b2fe19"
+      "sha256": "b638b097d42610b3201de51c6fcae33e4afc556255ab904aabf3d7dd3b90d020"
     },
     {
       "id": "human/male",
       "category": "human",
+      "style": "chibi-pixel",
       "name": "Male Human",
-      "description": "Front-facing, fully clothed 16x32 pixel character with customizable skin, hair and outfit palettes.",
+      "description": "Chibi male human, 16x32, right-facing three-quarter pixel sprite with an oversized head and short body.",
       "tags": [
         "character",
         "male",
-        "front-view",
+        "three-quarter",
+        "chibi",
         "pixel-art"
       ],
       "version": 1,
@@ -87,11 +91,12 @@
           ]
         }
       },
-      "sha256": "ac297f755eeadd81d6bdb2123442068ea49cd7ab2d02da372a93f072916b2f6a"
+      "sha256": "8d3f3db081e0e30d244cafd0f68e712076a95999f82b887c463c36b569267c31"
     },
     {
       "id": "sword/broad",
       "category": "sword",
+      "style": "classic-pixel",
       "name": "Broadsword",
       "description": "Wider blade silhouette with a substantial guard.",
       "tags": [
@@ -122,11 +127,12 @@
           ]
         }
       },
-      "sha256": "607ecb20e6870ef85465f3a39eeabd01dd89c08a1b6b6b14e29ffa71615f0675"
+      "sha256": "034e4f5891110dbad6df41c0656436bdf89f6bad0db63a2f64d8697413eeb09d"
     },
     {
       "id": "sword/greatsword",
       "category": "sword",
+      "style": "classic-pixel",
       "name": "Greatsword",
       "description": "Heavy, broad two-handed silhouette.",
       "tags": [
@@ -157,11 +163,12 @@
           ]
         }
       },
-      "sha256": "52651f673f56c4182803e8430ac359bcaedfb5780ffefa2346792e14d680c2b2"
+      "sha256": "90560452f8bdece68c33b8bab0d0b3ec10f9732e5ce9e2b02334b451e13c4f15"
     },
     {
       "id": "sword/katana",
       "category": "sword",
+      "style": "classic-pixel",
       "name": "Katana",
       "description": "Narrow curved blade with simple guard.",
       "tags": [
@@ -192,11 +199,12 @@
           ]
         }
       },
-      "sha256": "5e843589a369588d65613d9b5762988de9be86e3ca579482f8cd4b6d475bc169"
+      "sha256": "87e8e7129fd7fad0a626ca67587dfe9d06b55faa4b4822b708eba6ea74a67655"
     },
     {
       "id": "sword/rapier",
       "category": "sword",
+      "style": "classic-pixel",
       "name": "Rapier",
       "description": "Thin blade and open decorative guard.",
       "tags": [
@@ -227,11 +235,12 @@
           ]
         }
       },
-      "sha256": "ed0d2554d5814c4b93ebe4e85db7509420397afc06f8a5b9ce102220e8eb5fe1"
+      "sha256": "e965520db17e79dfb3da6e904d0c1fcb680fce9b99285e4ea30285d801f92e0a"
     },
     {
       "id": "sword/short",
       "category": "sword",
+      "style": "classic-pixel",
       "name": "Short Sword",
       "description": "Compact blade suited to starter items.",
       "tags": [
@@ -262,11 +271,12 @@
           ]
         }
       },
-      "sha256": "62bbcce120f0085680da526fcc23dc06d4d24d9629b1de86111b6e79daef87a0"
+      "sha256": "a3d1cf67db5ebcacc5606011d5b18a183c6c5bc9097579e83200fa62a46f8bbf"
     },
     {
       "id": "sword/straight",
       "category": "sword",
+      "style": "classic-pixel",
       "name": "Straight Sword",
       "description": "Balanced diagonal blade with a small tapered tip.",
       "tags": [
@@ -297,7 +307,7 @@
           ]
         }
       },
-      "sha256": "8fc32a4077db9eec68571f444bec3b767a949e70118fc155427ce700b96b1868"
+      "sha256": "0c0d67b19f26dbddbc78747942b44641ccc8d5459941996fac9a4a28d0eefd1b"
     }
   ]
 }

@@ -1,6 +1,7 @@
 {
   "id": "sword/straight",
   "category": "sword",
+  "style": "classic-pixel",
   "name": "Straight Sword",
   "version": 1,
   "description": "Balanced diagonal blade with a small tapered tip.",

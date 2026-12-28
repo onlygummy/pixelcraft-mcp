@@ -29,7 +29,8 @@ INSTRUCTIONS = """\
 Pixelcraft keeps new work in a .pixelcraft project. One project holds the latest
 master canvas, an optional sprite recipe and rig, and one ordered animation.
 Read guide(topic='workflow') before starting a new piece. Discover search_recipes
-with search_tools; list categories first, select a recipe with get_recipe, and
+with search_tools; list categories first, discover/filter styles within a category,
+select a recipe with get_recipe, and
 pass recipe_id and registry_revision to render_sprite for a pinned project.
 Legacy inline sword recipes still work. Or start a batch with create_canvas
 and an explicit .pixelcraft path for a custom sprite. Use import_project to

@@ -1,6 +1,7 @@
 {
   "id": "sword/short",
   "category": "sword",
+  "style": "classic-pixel",
   "name": "Short Sword",
   "version": 1,
   "description": "Compact blade suited to starter items.",

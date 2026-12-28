@@ -1,13 +1,15 @@
 {
   "id": "human/female",
   "category": "human",
+  "style": "chibi-pixel",
   "name": "Female Human",
   "version": 1,
-  "description": "Front-facing, fully clothed 16x32 pixel character with customizable skin, hair and outfit palettes.",
+  "description": "Chibi female human, 16x32, right-facing three-quarter pixel sprite with an oversized head and short body.",
   "tags": [
     "character",
     "female",
-    "front-view",
+    "three-quarter",
+    "chibi",
     "pixel-art"
   ],
   "canvas": {
@@ -32,7 +34,7 @@
       ]
     },
     "outfit": {
-      "default": "blue",
+      "default": "red",
       "options": [
         "blue",
         "red",
@@ -41,48 +43,49 @@
     }
   },
   "reference": [
-    "Front-facing standing pose, transparent background and readable silhouette.",
-    "Use a compact palette for skin, hair and clothing.",
-    "Preserve head, torso, arms, legs and shoe placement for animation rigging."
+    "Original chibi human with an oversized head, compact torso and short legs.",
+    "Use a right-facing three-quarter view; shift the nose and eyes toward the right edge, show more of the near arm, and angle the feet outward.",
+    "Keep the dark contour, compact hair/skin/clothing ramps, expressive eyes and transparent canvas.",
+    "Keep distinct head, torso, arms, legs and shoe regions for rigging."
   ],
   "render": {
     "rows": [
       "................",
-      "................",
       ".....OOOOOO.....",
-      "....OjHHHHhO....",
-      "....OjHHHHhO....",
-      "...OhHHhHhHhO...",
-      "...OhLLSSLshO...",
-      "...OhLeSSeshO...",
-      "...OHLSSSSsHO...",
-      "...OHLSmSSsHO...",
-      "...OHssSSssHO...",
-      "...OHOssssOHO...",
-      "...OH.LSSs.HO...",
-      "...OOODCCcOOO...",
-      "..OOODCCCCcOOO..",
-      "..OccDCCCCcccO..",
-      "..OccDCCCCcccO..",
-      "..OccDCCCCcccO..",
-      "..OccDCCCCcccO..",
-      "..OcccCDDCcccO..",
-      "..OSOcCCCCCOsO..",
-      "..OSOOQQPPpOsO..",
-      "..OOOPP..ppOOO..",
-      "....OQP..PpO....",
-      "....OQP..PpO....",
-      "....OQP..PpO....",
-      "....OQP..PpO....",
-      "....OPP..ppO....",
-      "....OPP..ppO....",
-      "...ObBB..BBbO...",
-      "...OOOO..OOOO...",
+      "...OOjjHHHHOO...",
+      "..OjjHHHHHHhOO..",
+      ".OjjHHHHHHHHhhO.",
+      ".OHjHHHHHHHHhhO.",
+      ".OhHHHHhSSSSLsO.",
+      ".OhHHHhLLLLSSsO.",
+      ".OhHHhLLLLSSSsO.",
+      ".OhHhSLSWeSWeSO.",
+      ".OhHhSLSSSSSLsO.",
+      ".OhHhSSLLSSSSsO.",
+      ".OhHhSLLSmSSsO..",
+      ".OhHHhssLLSSsO..",
+      ".OhHHHhssSSsO...",
+      ".OhHHHhsssssO...",
+      "..OhHHhOSSSO....",
+      "..OhHhOODccOO...",
+      "...OhhODDCCcOO..",
+      "...OhhODCDCCcO..",
+      "....OhODCDCCcO..",
+      "....OSDCCCCccO..",
+      "....OsCCCDCCcO..",
+      "....OccccccccO..",
+      ".....OQPPpOpO...",
+      ".....OQPppOppO..",
+      ".....OPPppOppO..",
+      ".....OPPppOppO..",
+      ".....OPPppObBO..",
+      ".....ObBBObbBO..",
+      ".....OOOOOOOOOO.",
       "................"
     ],
     "palette": {
-      "O": "#252638",
-      "e": "#22243a",
+      "O": "#292632",
+      "e": "#33323e",
       "m": "#945b59",
       "p": "#343847",
       "P": "#505c73",
@@ -95,9 +98,11 @@
       "h": "#422c36",
       "H": "#684435",
       "j": "#94603b",
-      "c": "#30405c",
-      "C": "#4c718d",
-      "D": "#83a4b4"
+      "c": "#663548",
+      "C": "#a34c63",
+      "D": "#db8190",
+      "W": "#fff0cf",
+      "T": "#e5d6b7"
     },
     "variants": [
       {
@@ -142,22 +147,22 @@
       },
       {
         "when": {
-          "outfit": "red"
-        },
-        "palette": {
-          "c": "#6a3244",
-          "C": "#a64c55",
-          "D": "#da7c6a"
-        }
-      },
-      {
-        "when": {
           "outfit": "green"
         },
         "palette": {
           "c": "#344e4b",
           "C": "#4f806b",
           "D": "#82b58a"
+        }
+      },
+      {
+        "when": {
+          "outfit": "blue"
+        },
+        "palette": {
+          "c": "#30405c",
+          "C": "#4c718d",
+          "D": "#83a4b4"
         }
       }
     ]

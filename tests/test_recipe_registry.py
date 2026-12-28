@@ -38,6 +38,16 @@ class RegistryTest(unittest.TestCase):
         people = call("search_recipes", {"category": "human"}).structured_content
         self.assertEqual([r["id"] for r in people["recipes"]], ["human/female", "human/male"])
         self.assertNotIn("render", people["recipes"][0])
+        self.assertEqual(people["styles"], [{"style": "chibi-pixel", "count": 2}])
+        self.assertTrue(all(item["style"] == "chibi-pixel" for item in people["recipes"]))
+        styled = call(
+            "search_recipes", {"category": "human", "style": "chibi-pixel"}
+        ).structured_content
+        self.assertEqual(len(styled["recipes"]), 2)
+        no_match = call(
+            "search_recipes", {"category": "human", "style": "classic-pixel"}
+        ).structured_content
+        self.assertEqual(no_match["recipes"], [])
         swords = call("search_recipes", {"category": "sword", "query": "katana"}).structured_content
         self.assertEqual([r["id"] for r in swords["recipes"]], ["sword/katana"])
         result = call_args(

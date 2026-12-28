@@ -110,11 +110,11 @@ path; existing loose assets can be copied into a project with `import_project`.
 The category-first [recipe catalog](recipes/) lives at the repository root,
 not inside the installed package. The initial collection contains `human/male`,
 `human/female`, and six sword types (`straight`, `broad`, `short`, `greatsword`,
-`katana`, `rapier`). Each file has its own metadata, style reference, parameters,
+`katana`, `rapier`). Each file has its own metadata, independent `style`, drawing reference, parameters,
 and declarative pixel grid/palettes. Discover it with:
 
 1. `search_recipes()` to list categories.
-2. `search_recipes(category="human")` to list matching recipes.
+2. `search_recipes(category="human")` to discover styles, then filter with `style="chibi-pixel"`.
 3. `get_recipe(id="human/male", revision=<revision>)` to read the reference.
 4. `render_sprite(recipe_id="human/male", registry_revision=<revision>, parameters={"outfit":"green"}, name="hero")` to create a project.
 

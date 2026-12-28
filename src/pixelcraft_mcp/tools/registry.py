@@ -13,6 +13,7 @@ from pixelcraft_mcp.schemas.registry import (
     GetRecipeResult,
     RecipeCategory,
     RecipeMetadata,
+    RecipeStyle,
     SearchRecipesInput,
     SearchRecipesResult,
 )
@@ -31,7 +32,8 @@ async def search_recipes(params: SearchRecipesInput) -> ToolResult:
     """Find sprite recipe categories first, then search within a category.
 
     Call with no category to list the available categories and counts. Pass
-    category (human, sword, or any discovered category), optional query/tags,
+    category (human, sword, or any discovered category) to discover its styles.
+    Filter with style (e.g. chibi-pixel), optional query/tags,
     and limit to list matching recipe IDs and compact metadata. Use get_recipe
     to read one full definition as a drawing reference, or render_sprite with
     recipe_id and registry_revision to create its sprite. The catalog is read
@@ -40,17 +42,34 @@ async def search_recipes(params: SearchRecipesInput) -> ToolResult:
     revision, index = await asyncio.to_thread(
         RecipeRegistry.from_environment().snapshot, params.revision, refresh=params.refresh
     )
-    counts = Counter(entry.category for entry in index.recipes)
+    counts = Counter(
+        entry.category
+        for entry in index.recipes
+        if params.style is None or entry.style == params.style
+    )
     categories = [
         RecipeCategory(category=name, count=count) for name, count in sorted(counts.items())
     ]
     query = params.query.strip().casefold()
     matches = []
+    styles = []
     if params.category is not None:
+        style_counts = Counter(
+            entry.style for entry in index.recipes if entry.category == params.category
+        )
+        styles = [
+            RecipeStyle(style=name, count=count) for name, count in sorted(style_counts.items())
+        ]
         for entry in index.recipes:
-            if entry.category != params.category or not set(params.tags) <= set(entry.tags):
+            if (
+                entry.category != params.category
+                or (params.style is not None and entry.style != params.style)
+                or not set(params.tags) <= set(entry.tags)
+            ):
                 continue
-            haystack = " ".join([entry.id, entry.name, entry.description, *entry.tags]).casefold()
+            haystack = " ".join(
+                [entry.id, entry.name, entry.description, entry.style, *entry.tags]
+            ).casefold()
             if all(word in haystack for word in query.split()):
                 matches.append(RecipeMetadata.model_validate(entry.model_dump(exclude={"sha256"})))
     elif query:
@@ -59,6 +78,7 @@ async def search_recipes(params: SearchRecipesInput) -> ToolResult:
         {
             "revision": revision,
             "categories": [category.model_dump() for category in categories[: params.limit]],
+            "styles": [style.model_dump() for style in styles[: params.limit]],
             "recipes": [entry.model_dump() for entry in matches[: params.limit]],
             "total": len(matches) if params.category is not None else len(categories),
         }

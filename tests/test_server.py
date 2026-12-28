@@ -335,7 +335,7 @@ class ToolSurfaceTest(unittest.TestCase):
                 "tips",
             },
             "palettes": {"palettes", "tip", "name", "colors", "notes"},
-            "search_recipes": {"revision", "categories", "recipes", "total"},
+            "search_recipes": {"revision", "categories", "styles", "recipes", "total"},
             "get_recipe": {"revision", "recipe"},
         }
         for name, fields in expected.items():

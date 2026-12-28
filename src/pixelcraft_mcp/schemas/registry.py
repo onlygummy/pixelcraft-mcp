@@ -44,6 +44,7 @@ class RecipeCanvas(ResultModel):
 class RecipeMetadata(ResultModel):
     id: RecipeId
     category: Slug
+    style: Slug = Field(description="Independent art style, e.g. chibi-pixel or classic-pixel")
     name: str = Field(min_length=1, max_length=100)
     description: str = Field(min_length=1, max_length=500)
     tags: list[Slug] = Field(default_factory=list, max_length=16)
@@ -137,8 +138,16 @@ class RecipeCategory(ResultModel):
     count: int
 
 
+class RecipeStyle(ResultModel):
+    style: Slug
+    count: int
+
+
 class SearchRecipesInput(ResultModel):
     category: Slug | None = Field(default=None, description="Omit to list categories first")
+    style: Slug | None = Field(
+        default=None, description="Filter by art style after choosing a category"
+    )
     query: str = Field(
         default="",
         max_length=120,
@@ -157,6 +166,7 @@ class SearchRecipesInput(ResultModel):
 class SearchRecipesResult(ResultModel):
     revision: Revision
     categories: list[RecipeCategory]
+    styles: list[RecipeStyle]
     recipes: list[RecipeMetadata]
     total: int
 

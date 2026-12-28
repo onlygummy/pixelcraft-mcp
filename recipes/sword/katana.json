@@ -1,6 +1,7 @@
 {
   "id": "sword/katana",
   "category": "sword",
+  "style": "classic-pixel",
   "name": "Katana",
   "version": 1,
   "description": "Narrow curved blade with simple guard.",

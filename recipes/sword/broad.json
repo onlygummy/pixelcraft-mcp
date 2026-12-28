@@ -1,6 +1,7 @@
 {
   "id": "sword/broad",
   "category": "sword",
+  "style": "classic-pixel",
   "name": "Broadsword",
   "version": 1,
   "description": "Wider blade silhouette with a substantial guard.",

@@ -51,7 +51,7 @@ and only the definition requested. Registry files are not in the wheel.
 
 | Tool | Purpose |
 | --- | --- |
-| `search_recipes` | With no category, list categories and counts. Pass `category`, optional `query`, `tags`, and `limit` to find recipe IDs and compact metadata. |
+| `search_recipes` | With no category, list categories and counts. Pass `category` to discover styles; optionally filter by `style`, `query`, `tags`, and `limit` to find recipe IDs and compact metadata. |
 | `get_recipe` | Retrieve the full reference, parameter definitions, pixel grid and palettes for `id`, optionally pinned to `revision`. |
 | `render_sprite` | Pass `recipe_id`, `registry_revision`, and parameter choices to create a deterministic editable project or loose PNG. |
 
@@ -70,8 +70,8 @@ render with the exact returned revision:
 }
 ```
 
-Human variants have a 16x32 front-facing canvas; sword recipes have a 16x16
-canvas and configurable material and lighting. Each ID denotes one file.
+Human variants are `chibi-pixel`, with a right-facing 16x32 three-quarter canvas; `classic-pixel` sword recipes have a 16x16
+canvas and configurable material and lighting. Each ID denotes one file. Style is independent of category; new styles can use distinct names (e.g. `human/male-retro`) in the same category, and the index reports style counts. No external upload or publication endpoint is enabled.
 `get_recipe` is useful as a reference even when designing an original sprite
 with `batch` instead of rendering the template directly.
 

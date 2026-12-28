@@ -1,6 +1,7 @@
 {
   "id": "sword/rapier",
   "category": "sword",
+  "style": "classic-pixel",
   "name": "Rapier",
   "version": 1,
   "description": "Thin blade and open decorative guard.",

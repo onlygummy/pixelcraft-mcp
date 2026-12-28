@@ -1,6 +1,7 @@
 {
   "id": "sword/greatsword",
   "category": "sword",
+  "style": "classic-pixel",
   "name": "Greatsword",
   "version": 1,
   "description": "Heavy, broad two-handed silhouette.",
