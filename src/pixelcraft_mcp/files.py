@@ -12,6 +12,7 @@ from typing import Any
 
 from PIL import Image as PILImage
 
+from pixelcraft_mcp.constants import MAX_FRAMES
 from pixelcraft_mcp.projects import (
     PROJECT_SUFFIX,
     is_project,
@@ -29,6 +30,7 @@ class _CanvasEntry:
     current: PILImage.Image
     before: PILImage.Image | None
     dirty: bool = False
+    replace_project: bool = False
 
 
 class _CanvasSession:
@@ -60,21 +62,24 @@ class _CanvasSession:
             return img, before
         return entry.current.copy(), entry.before
 
-    def save(self, p: Path, img: PILImage.Image) -> None:
+    def save(self, p: Path, img: PILImage.Image, *, replace_project: bool) -> None:
         key = self._key(p)
         entry = self._entries.get(key)
         if entry is None:
-            self._entries[key] = _CanvasEntry(p, img.copy(), None, dirty=True)
+            self._entries[key] = _CanvasEntry(
+                p, img.copy(), None, dirty=True, replace_project=replace_project
+            )
         else:
             entry.current = img.copy()
             entry.dirty = True
+            entry.replace_project |= replace_project
 
     def flush(self) -> None:
         for entry in self._entries.values():
             if not entry.dirty:
                 continue
             entry.path.parent.mkdir(parents=True, exist_ok=True)
-            _write_canvas(entry.path, entry.current)
+            _write_canvas(entry.path, entry.current, replace_project=entry.replace_project)
             entry.dirty = False
 
 
@@ -270,13 +275,13 @@ def canvas_exists(p: Path) -> bool:
     return p.exists() or (session is not None and session.has(p))
 
 
-def save_canvas(p: Path, img: PILImage.Image) -> None:
+def save_canvas(p: Path, img: PILImage.Image, *, replace_project: bool = False) -> None:
     """Write an edited canvas, deferring to the session cache when active."""
     session = _CANVAS_SESSION.get()
     if session is None:
-        _write_canvas(p, img)
+        _write_canvas(p, img, replace_project=replace_project)
     else:
-        session.save(p, img)
+        session.save(p, img, replace_project=replace_project)
 
 
 def _open_canvas(path: Path) -> PILImage.Image:
@@ -286,9 +291,9 @@ def _open_canvas(path: Path) -> PILImage.Image:
         return img.convert("RGBA")
 
 
-def _write_canvas(path: Path, img: PILImage.Image) -> None:
+def _write_canvas(path: Path, img: PILImage.Image, *, replace_project: bool) -> None:
     if is_project(path):
-        write_project(path, canvas=img)
+        write_project(path, canvas=img, replace=replace_project)
     else:
         img.save(path)
 
@@ -322,9 +327,13 @@ def load_frames(frame_paths: list[str]) -> list[PILImage.Image]:
 def load_animation_frames(
     project: str | None,
     frame_paths: list[str] | None,
+    *,
+    max_frames: int = MAX_FRAMES,
 ) -> tuple[list[PILImage.Image], list[str], list[int] | None]:
     if project is not None:
-        frames, durations = read_animation(project_path(project, must_exist=True))
+        frames, durations = read_animation(
+            project_path(project, must_exist=True), max_frames=max_frames
+        )
         return frames, [f"frame_{index:03d}" for index in range(len(frames))], durations
     if not frame_paths:
         raise ValueError("Provide a project or frame_paths.")

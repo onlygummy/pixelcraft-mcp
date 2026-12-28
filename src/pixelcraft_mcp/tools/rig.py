@@ -11,7 +11,12 @@ from fastmcp.utilities.types import Image
 from pixelcraft_mcp import rig
 from pixelcraft_mcp.app import tool
 from pixelcraft_mcp.core.motion import loop_metrics
-from pixelcraft_mcp.exporting import write_gif, write_spritesheet
+from pixelcraft_mcp.exporting import (
+    check_gif_size,
+    spritesheet_layout,
+    write_gif,
+    write_spritesheet,
+)
 from pixelcraft_mcp.files import (
     check_output_path,
     load_canvas,
@@ -23,10 +28,10 @@ from pixelcraft_mcp.preview import (
     ToolResult,
     auto_scale,
     filmstrip,
+    filmstrip_layout,
     image_result,
     png_bytes,
     text_result,
-    upscaled,
 )
 from pixelcraft_mcp.projects import check_frame_budget, read_project, write_project
 from pixelcraft_mcp.schemas import (
@@ -211,6 +216,14 @@ async def render_motion(params: RenderMotionInput) -> ToolResult:
     if driven and not driven & known:
         missing = sorted(driven)
 
+    frame_size = rig.frame_size(rig_data, src)
+    if params.preview:
+        filmstrip_layout(frame_size, count, params.columns, None)
+    if params.export == MotionExportKind.GIF:
+        check_gif_size(frame_size, count, params.export_scale, params.ping_pong)
+    elif params.export == MotionExportKind.SPRITESHEET:
+        spritesheet_layout(frame_size, count, params.sheet_columns, params.export_scale)
+
     out_dir = None
     paths = []
     if project is None:
@@ -224,7 +237,7 @@ async def render_motion(params: RenderMotionInput) -> ToolResult:
                 f"(e.g. {clashes[0]}). Pass overwrite=true, or use a different prefix."
             )
     else:
-        check_frame_budget(rig.frame_size(rig_data, src), count)
+        check_frame_budget(frame_size, count)
 
     # Resolve export paths before writing frames, including invalid extensions.
     out_file = None
@@ -259,11 +272,12 @@ async def render_motion(params: RenderMotionInput) -> ToolResult:
                 scale=params.export_scale,
             )
         else:
-            sheet_frames = [upscaled(img, params.export_scale) for img in images]
-            write_spritesheet(sheet_frames, out_file, columns=params.sheet_columns)
+            write_spritesheet(
+                images, out_file, columns=params.sheet_columns, scale=params.export_scale
+            )
         exported, export_kind = str(out_file), params.export.value
 
-    fw, fh = rig.frame_size(rig_data, src)
+    fw, fh = frame_size
     payload: dict[str, Any] = {
         "rig": str(rig_p),
         "source": str(src_p),

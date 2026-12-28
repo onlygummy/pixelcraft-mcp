@@ -56,8 +56,9 @@ async def create_canvas(params: CreateCanvasInput) -> ToolResult:
     The canvas is true-size (one canvas pixel = one image pixel); keep sprites
     small (e.g. 16x16, 32x32, 64x64) and upscale later with export_png.
     Parent directories are created automatically. Refuses to replace an
-    existing file unless overwrite=true. Use a .pixelcraft path to keep the
-    master in a project. Pass a .png path or a legacy name for a friendly base name: spaces become '_' and the size is appended,
+    existing file unless overwrite=true. Recreating a project clears its
+    prior recipe, rig, and animation. Use .pixelcraft for the new project
+    or pass a .png path or legacy name for loose output. Spaces become '_' and the size is appended,
     e.g. name='my hero' at 32x32 gives 'my_hero_32x32.png'. Names never
     contain spaces; use underscores and include the size.
 
@@ -79,7 +80,7 @@ async def create_canvas(params: CreateCanvasInput) -> ToolResult:
     bg = parse_color(params.background)
     img = PILImage.new("RGBA", (params.width, params.height), bg)
     p.parent.mkdir(parents=True, exist_ok=True)
-    save_canvas(p, img)
+    save_canvas(p, img, replace_project=True)
     payload = {
         "canvas": str(p),
         "width": params.width,

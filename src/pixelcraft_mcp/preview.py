@@ -20,7 +20,7 @@ from fastmcp.utilities.types import Image
 from PIL import Image as PILImage
 from PIL import ImageDraw, ImageFont
 
-from pixelcraft_mcp.constants import MAX_SCALE, VIEW_TARGET
+from pixelcraft_mcp.constants import MAX_SCALE, VIEW_TARGET, check_animation_pixels
 from pixelcraft_mcp.imageops import changed_mask as changed_mask
 from pixelcraft_mcp.review import review_canvas
 
@@ -211,6 +211,18 @@ def result(
     return text_result(payload)
 
 
+def filmstrip_layout(
+    frame_size: tuple[int, int], count: int, columns: int | None, scale: int | None
+) -> tuple[tuple[int, int], int, int]:
+    fw, fh = frame_size
+    cols = min(columns or count, count)
+    rows = math.ceil(count / cols)
+    scale = scale or max(1, min(MAX_SCALE, 1024 // (cols * fw)))
+    size = (cols * fw * scale + (cols - 1) * 2, rows * fh * scale + (rows - 1) * 2)
+    check_animation_pixels(size[0] * size[1])
+    return size, scale, cols
+
+
 def filmstrip(
     frames: list[PILImage.Image],
     columns: int | None = None,
@@ -218,16 +230,10 @@ def filmstrip(
 ) -> tuple[PILImage.Image, int, int]:
     """Lay same-size frames out on a neutral sheet. Returns (sheet, scale, columns)."""
     fw, fh = frames[0].size
-    cols = min(columns or len(frames), len(frames))
-    rows = math.ceil(len(frames) / cols)
-    scale = scale or max(1, min(MAX_SCALE, 1024 // (cols * fw)))
+    size, scale, cols = filmstrip_layout((fw, fh), len(frames), columns, scale)
     gap = 2
     cell_w, cell_h = fw * scale, fh * scale
-    sheet = PILImage.new(
-        "RGBA",
-        (cols * cell_w + (cols - 1) * gap, rows * cell_h + (rows - 1) * gap),
-        (64, 64, 64, 255),
-    )
+    sheet = PILImage.new("RGBA", size, (64, 64, 64, 255))
     for i, frame in enumerate(frames):
         cx = (i % cols) * (cell_w + gap)
         cy = (i // cols) * (cell_h + gap)

@@ -6,7 +6,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from pixelcraft_mcp.constants import MAX_DIM, MAX_FRAMES, MAX_SCALE
+from pixelcraft_mcp.constants import MAX_DIM, MAX_FILMSTRIP_FRAMES, MAX_FRAMES, MAX_SCALE
 from pixelcraft_mcp.schemas.base import CanvasOp, CanvasResult, PreviewCanvasResult, ResultModel
 from pixelcraft_mcp.schemas.projects import AnimationSource
 
@@ -150,7 +150,7 @@ class ViewFramesInput(AnimationSource):
     frame_paths: list[str] | None = Field(
         default=None,
         min_length=1,
-        max_length=64,
+        max_length=MAX_FILMSTRIP_FRAMES,
         description="Same-size canvas PNGs to lay out as a filmstrip, in order",
     )
     columns: int | None = Field(

@@ -90,6 +90,16 @@ to replace that animation after editing. Direct drawing targets the master.
 | Inspect | `inspect_canvas(path="hero.pixelcraft")` reports master pixels and project contents. `view_frames(project="hero.pixelcraft")` and `check_loop(project="hero.pixelcraft")` read the stored sequence. |
 | Export | `export_png(path="hero.pixelcraft")` writes the master. `export_gif(project="hero.pixelcraft")` uses saved frame timings by default, and `export_spritesheet(project="hero.pixelcraft")` writes a grid PNG. |
 
+Recreating a canvas with `create_canvas(overwrite=true)` starts with an empty
+project and replaces its previous recipe, rig, and animation. Normal drawing
+edits update the master and preserve project members.
+
+`view_frames` accepts up to 64 frames, including when they are embedded.
+Filmstrips, GIFs, and spritesheets have an output budget of 16,777,216 pixels
+after scaling. Filmstrips count the full layout including gaps; GIFs count
+every playback frame including ping-pong repeats. Reduce scale or frame count
+when a request exceeds the limit.
+
 Existing PNG-path, rig JSON, and frame-list calls continue to work. A project
 currently stores one animation at a time. Export preview results are MCP
 content; only explicit exports write standalone deliverables.
@@ -197,12 +207,14 @@ For components and sheet regions, `alpha_min` sets what counts as occupied
 sprite includes detached detail and neighboring sprites have transparent
 separation. The analysis uses the same 1024x1024 canvas size limit as creation.
 
-Use `plan_frame_alignment` with `frame_paths` and `anchor: "ground"` or
+Use `plan_frame_alignment` with a `project` path or loose `frame_paths`, and
+`anchor: "ground"` or
 `"center"`. The first nonblank frame supplies missing targets. Ground aligns
 the bottom occupied row and leaves X alone unless `target_x` is supplied.
 Center aligns both axes, rounding to the upper or left pixel when needed.
-The returned `dx` and `dy` are ready for `shift_canvas`; review
-`clipped_pixels` first. Blank frames have null offsets. The alpha threshold
+The report returns `dx`, `dy`, and `clipped_pixels`. For embedded frames it
+also returns a zero-based `frame_index` and leaves the project unchanged.
+For loose frames, pass the offsets to `shift_canvas` after reviewing clipping. Blank frames have null offsets. The alpha threshold
 controls the anchor, and the clipping count includes every nontransparent pixel.
 
 Use `compare_canvas` with `before` and `after` PNG paths. An optional

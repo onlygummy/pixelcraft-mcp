@@ -10,6 +10,7 @@ from PIL import Image as PILImage
 from PIL import ImageChops
 
 from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.constants import MAX_FILMSTRIP_FRAMES
 from pixelcraft_mcp.core import motion
 from pixelcraft_mcp.core.color import color_hex, outline_color, parse_color
 from pixelcraft_mcp.files import (
@@ -419,7 +420,9 @@ async def view_frames(params: ViewFramesInput) -> ToolResult:
     disk. Returns a text summary naming each frame position plus the rendered
     image. On failure returns "Error: ...".
     """
-    frames, labels, _ = load_animation_frames(params.project, params.frame_paths)
+    frames, labels, _ = load_animation_frames(
+        params.project, params.frame_paths, max_frames=MAX_FILMSTRIP_FRAMES
+    )
     sheet, scale, cols = filmstrip(frames, params.columns, params.scale)
     payload = {
         "frame_paths": params.frame_paths or [],

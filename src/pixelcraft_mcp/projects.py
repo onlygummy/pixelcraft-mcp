@@ -93,10 +93,16 @@ def check_frame_budget(size: tuple[int, int], count: int) -> None:
         raise ValueError("Project animation exceeds the 128 MiB decoded frame limit.")
 
 
-def read_animation(path: Path) -> tuple[list[Image.Image], list[int]]:
+def read_animation(
+    path: Path, *, max_frames: int = MAX_FRAMES
+) -> tuple[list[Image.Image], list[int]]:
     try:
         with ZipFile(path) as archive:
             manifest = _manifest(archive)
+            if len(manifest.durations_ms) > max_frames:
+                raise ValueError(
+                    f"This animation supports at most {max_frames} frames per request."
+                )
             frames = []
             pixels = 0
             for index in range(len(manifest.durations_ms)):
