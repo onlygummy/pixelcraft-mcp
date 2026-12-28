@@ -20,25 +20,54 @@ lint, and an on-demand technique guide (`guide`), also published as the
 
 ## Examples
 
+### Ember Forge
+
+<p align="center">
+  <img src="examples/forge/ember_forge@5x.gif" width="560" alt="Animated pixel-art forge at night. A blacksmith in a teal apron raises a hammer and strikes a hot metal blank, sending amber sparks past the furnace.">
+</p>
+
+A 112×72 workshop, drawn through MCP and animated in ten hand-keyed frames.
+The master and timed frames live in one project. Sparks were painted into the
+embedded frames with `batch(frame_index=...)`, and `check_loop` reported a clean seam.
+
+[Open the project](examples/forge/ember_forge.pixelcraft) · [Download the GIF](examples/forge/ember_forge@5x.gif) · [View the 5×2 spritesheet](examples/forge/ember_forge_sheet.png)
+
+### Recipes and rigs
+
 <table>
   <tr>
-    <td><img src="https://raw.githubusercontent.com/onlygummy/pixelcraft-mcp/main/examples/knight_run/knight_run@6x.gif" width="210" alt="Knight Run, a steel-blue armored knight with a red-orange plume running in a 10-frame loop"></td>
-    <td><img src="https://raw.githubusercontent.com/onlygummy/pixelcraft-mcp/main/examples/knight_run/knight_run_sheet.png" width="420" alt="Knight Run spritesheet, 10 frames of the steel-blue armored knight running in one row"></td>
-  </tr>
-  <tr>
-    <td><img src="https://raw.githubusercontent.com/onlygummy/pixelcraft-mcp/main/examples/workroom_3d/workroom_3d_still@5x.png" width="210" alt="Workroom 3D, an isometric cutaway office with grey-blue walls, night windows, a wooden desk and monitor, blue chair, purple-red bookshelf, blue rug on a reddish floor, wall poster, and potted plant on a dark purple background"></td>
-    <td><img src="https://raw.githubusercontent.com/onlygummy/pixelcraft-mcp/main/examples/workroom_3d/workroom_3d_animation@5x.gif" width="210" alt="Workroom 3D animation, the same isometric cutaway office looping"></td>
+    <td><img src="examples/forge/sword_materials@5x.png" width="480" alt="Three 16×16 sword sprites in wood, iron, and gold, presented on muted plum, blue, and burgundy cards."></td>
+    <td><img src="examples/forge/iron_sword@5x.gif" width="120" alt="An iron sword floats and tilts in an eight-frame loop."></td>
   </tr>
 </table>
 
-Both pieces were drawn with the server's tools and follow the default work folder layout. Example
-file names were chosen explicitly, so a master and its exports can use different base names
-(`knight_sheet_112x48.png` and `knight_run@6x.gif`, `workroom_master_96x96.png` and
-`workroom_3d_still@5x.png`). `examples/knight_run/` holds `knight_sheet_112x48.png`,
-`knight_rig.json`, `knight_run@6x.gif`, `knight_run_sheet.png`, and `frames/knight_run_f00.png`
-through `knight_run_f09.png`. `examples/workroom_3d/` holds `workroom_master_96x96.png`,
-`workroom_3d_still@5x.png`, `workroom_3d_animation@5x.gif`, and `frames/workroom_3d_f00.png`
-through `workroom_3d_f07.png`.
+`render_sprite` gives wood, iron, and gold the same silhouette with different
+colors and highlights. The iron variant also shows a separate
+[rigged project](examples/forge/iron_sword.pixelcraft) animated with
+`define_rig` and `render_motion`.
+
+### From blockout to finished scene
+
+<img src="examples/forge/forge_process@3x.png" width="900" alt="Three stages of the forge scene, from silhouettes to a colored room with dithered lighting, then props, glowing embers, and sparks.">
+
+`batch` builds the silhouettes with `draw_shape`, adds dithered light with
+`draw_gradient`, and places small details with `paint_grid` and `draw_pixels`.
+
+### Verify the pixels
+
+<table>
+  <tr>
+    <td><img src="examples/forge/strike_comparison@4x.png" width="408" alt="Two crops of the same hammer strike, before and after adding a bright spark burst."></td>
+    <td><img src="examples/forge/forge_tile_repeat.png" width="180" alt="A three-by-three repeat of a forge floor tile with a gold inset."></td>
+  </tr>
+</table>
+
+On the left, `compare_canvas` found 25 changed pixels in the spark pass, all
+inside the intended area. On the right, `inspect_canvas(tile_preview=true)`
+shows a 3×3 repeat with zero mismatched pixels on either opposite edge.
+
+Rebuild the images and projects through MCP with
+[`uv run python examples/forge/generate.py`](examples/forge/generate.py).
 
 ## What you need
 
