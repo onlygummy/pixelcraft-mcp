@@ -45,6 +45,7 @@ from pixelcraft_mcp.schemas.canvas import (
     ViewInput,
 )
 from pixelcraft_mcp.schemas.craft import (
+    AsciiRegion,
     AsciiViewInput,
     BuildRampInput,
     BuildRampResult,
@@ -119,6 +120,7 @@ from pixelcraft_mcp.schemas.frames import (
     ViewFramesInput,
     ViewFramesResult,
 )
+from pixelcraft_mcp.schemas.inspection import InspectCanvasInput, InspectCanvasResult
 from pixelcraft_mcp.schemas.reference import (
     GuideInput,
     PalettesInput,
@@ -137,6 +139,7 @@ from pixelcraft_mcp.schemas.rig import (
     RenderMotionResult,
     RigPart,
 )
+from pixelcraft_mcp.schemas.shapes import DrawShapeInput, DrawShapeResult
 
 __all__ = [
     "_ANCHOR_FRACTIONS",
@@ -144,6 +147,7 @@ __all__ = [
     "Anchor",
     "ApplyPaletteInput",
     "ApplyPaletteResult",
+    "AsciiRegion",
     "AsciiViewInput",
     "BatchInput",
     "BatchOperation",
@@ -177,6 +181,8 @@ __all__ = [
     "DrawPolygonResult",
     "DrawRectInput",
     "DrawRectResult",
+    "DrawShapeInput",
+    "DrawShapeResult",
     "DuplicateCanvasInput",
     "DuplicateCanvasResult",
     "ExportGifInput",
@@ -194,6 +200,8 @@ __all__ = [
     "GuideInput",
     "HueMetrics",
     "InfoInput",
+    "InspectCanvasInput",
+    "InspectCanvasResult",
     "LightDirection",
     "LintInput",
     "LintResult",

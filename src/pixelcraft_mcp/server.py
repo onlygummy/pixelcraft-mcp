@@ -17,6 +17,7 @@ from pixelcraft_mcp.tools import (
     inspection,
     reference,
     rig,
+    shapes,
 )
 
 __all__ = ["mcp"]
