@@ -6,5 +6,7 @@ dist/
 .DS_Store
 # Local OpenCode config (machine-specific MCP wiring), never committed.
 opencode.json
+# Benchmark run reports (generated).
+benchmarks/reports/
 # Decision records stay local and are never committed (docs/adr/ = local in AGENTS.md).
 docs/adr/
