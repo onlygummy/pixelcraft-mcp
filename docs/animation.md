@@ -46,8 +46,9 @@ rigging tools.
   the rest pose's floor. Planted feet never sink or float, and body bob falls
   out of the leg angles.
 - **RotSprite**: rotation upscales the part 8x with Scale2x and samples it back
-  down at the new angle, so a rotated limb reuses only the drawn palette and
-  keeps a clean edge.
+  down at the new angle. Subpixel coverage keeps the most-covered pixels to
+  preserve the part’s visible area where possible, while copying existing
+  palette colors. The outline still follows the pixel grid as it turns.
 
 ## Motions and channels
 

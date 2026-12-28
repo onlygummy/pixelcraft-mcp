@@ -37,7 +37,7 @@ embedded frames with `batch(frame_index=...)`, and `check_loop` reported a clean
 <table>
   <tr>
     <td><img src="examples/forge/sword_materials@5x.png" width="480" alt="Three 16×16 sword sprites in wood, iron, and gold, presented on muted plum, blue, and burgundy cards."></td>
-    <td><img src="examples/forge/iron_sword@5x.gif" width="120" alt="An iron sword floats and tilts in an eight-frame loop."></td>
+    <td><img src="examples/forge/iron_sword@5x.gif" width="120" alt="An iron sword gently tilts and floats in a twelve-frame loop."></td>
   </tr>
 </table>
 
