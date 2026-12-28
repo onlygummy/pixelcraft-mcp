@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from shutil import copyfileobj
@@ -121,13 +122,33 @@ def read_animation(
     return frames, manifest.durations_ms
 
 
+def read_animation_snapshot(path: Path) -> tuple[list[Image.Image], ProjectRevision]:
+    """Read alignment inputs together with the revision they describe."""
+    revision = _revision(path)
+    if revision is None:
+        raise FileNotFoundError(path)
+    frames, _ = read_animation(path)
+    if _revision(path) != revision:
+        raise ValueError("The project changed while reading frames. Reopen it and retry.")
+    return frames, revision
+
+
+def project_revision_token(revision: ProjectRevision) -> str:
+    """Encode the file identity without exposing filesystem metadata to clients."""
+    return sha256(repr(revision).encode("ascii")).hexdigest()
+
+
 def read_project_frames(
-    path: Path, indices: Sequence[int]
+    path: Path, indices: Sequence[int], *, expected_token: str | None = None
 ) -> tuple[ProjectManifest, dict[int, Image.Image], ProjectRevision]:
     """Read only the requested frames and record the revision for a later save."""
     revision = _revision(path)
     if revision is None:
         raise FileNotFoundError(path)
+    if expected_token is not None and project_revision_token(revision) != expected_token:
+        raise ValueError(
+            "Alignment plan is stale. Run plan_frame_alignment again. No frames were saved."
+        )
     try:
         with ZipFile(path) as archive:
             manifest = _manifest(archive)

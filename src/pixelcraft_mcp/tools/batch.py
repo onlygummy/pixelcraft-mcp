@@ -67,7 +67,8 @@ async def batch(params: BatchInput) -> ToolResult:
     export files or edit another canvas.
 
     For an approved alignment plan, pass frame_shifts [{frame_index, dx, dy}]
-    instead of operations. All selected frames are saved together. The batch
+    and project_revision from plan_frame_alignment instead of operations.
+    All selected frames are saved together; a stale plan is rejected. The batch
     rejects any clipped visible pixels unless allow_clipping=true.
 
     Each entry is {"op": "<name>", "params": {...}} where <name> is a tool name:
@@ -92,8 +93,12 @@ async def batch(params: BatchInput) -> ToolResult:
     implies preview and crops to what the whole batch changed). On failure returns "Error: ...".
     """
     if params.frame_shifts is not None:
+        assert params.project_revision is not None
         return _apply_frame_shifts(
-            project_path(params.path, must_exist=True), params.frame_shifts, params.allow_clipping
+            project_path(params.path, must_exist=True),
+            params.frame_shifts,
+            params.project_revision,
+            params.allow_clipping,
         )
 
     operations = params.operations
@@ -177,8 +182,12 @@ async def _draw(
     return result(payload, final, params, before), final, changed
 
 
-def _apply_frame_shifts(path: Path, shifts: list[FrameShift], allow_clipping: bool) -> ToolResult:
-    _, frames, revision = read_project_frames(path, [shift.frame_index for shift in shifts])
+def _apply_frame_shifts(
+    path: Path, shifts: list[FrameShift], expected_token: str, allow_clipping: bool
+) -> ToolResult:
+    _, frames, revision = read_project_frames(
+        path, [shift.frame_index for shift in shifts], expected_token=expected_token
+    )
     applied = []
     updates = {}
     for shift in shifts:

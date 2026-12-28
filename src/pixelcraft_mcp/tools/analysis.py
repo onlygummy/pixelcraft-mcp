@@ -9,7 +9,7 @@ from pixelcraft_mcp.constants import MAX_DIM
 from pixelcraft_mcp.core.analysis import alignment, bounds, compare, occupancy
 from pixelcraft_mcp.files import load_canvas, project_path
 from pixelcraft_mcp.preview import ToolResult, text_result
-from pixelcraft_mcp.projects import read_animation
+from pixelcraft_mcp.projects import project_revision_token, read_animation_snapshot
 from pixelcraft_mcp.schemas import (
     CompareCanvasInput,
     CompareCanvasResult,
@@ -68,13 +68,14 @@ async def plan_frame_alignment(params: PlanFrameAlignmentInput) -> ToolResult:
     nonblank frame. Override target_x or target_y for an explicit pixel
     coordinate. Blank frames have null offsets. Report the exact count of
     visible pixels clipped by each proposed shift. Pass project for embedded
-    frames or frame_paths for loose PNGs. The project is not modified.
+    frames or frame_paths for loose PNGs. Pass the returned project_revision
+    to batch along with approved frame_shifts. This tool only reads the project.
     """
     target_x, target_y = params.target_x, params.target_y
     frames = []
     project = project_path(params.project, must_exist=True) if params.project is not None else None
     if project is not None:
-        images, _ = read_animation(project)
+        images, revision = read_animation_snapshot(project)
         sources = ((project, img, None) for img in images)
     else:
         sources = (load_canvas(path) for path in params.frame_paths or [])
@@ -123,4 +124,5 @@ async def plan_frame_alignment(params: PlanFrameAlignmentInput) -> ToolResult:
     }
     if project is not None:
         payload["project"] = str(project)
+        payload["project_revision"] = project_revision_token(revision)
     return text_result(payload)

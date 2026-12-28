@@ -125,6 +125,7 @@ class AlignmentFrame(ResultModel):
 
 class PlanFrameAlignmentResult(ResultModel):
     project: str | None = None
+    project_revision: str | None = None
     anchor: Literal["ground", "center"]
     target_x: int | None
     target_y: int | None

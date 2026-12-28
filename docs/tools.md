@@ -127,12 +127,14 @@ operations. As in other drawing batches, earlier successful edits are kept
 when a later operation fails and is reported in `failed`.
 
 To align several frames, first review `plan_frame_alignment(project="hero.pixelcraft")`.
-Then give `batch` the approved offsets instead of `operations`:
+Then give `batch` the approved offsets and the exact `project_revision` returned
+by the plan, instead of `operations`:
 
 ```json
 {
   "params": {
     "path": "hero.pixelcraft",
+    "project_revision": "<copy project_revision from the plan>",
     "frame_shifts": [
       {"frame_index": 1, "dx": 0, "dy": 2},
       {"frame_index": 3, "dx": -1, "dy": 1}
@@ -141,8 +143,9 @@ Then give `batch` the approved offsets instead of `operations`:
 }
 ```
 
-The shifts save together in one project update. If an index is invalid or a
-shift would cut off visible pixels, the project stays unchanged. Use
+The shifts save together in one project update. If the project changes after
+planning, run `plan_frame_alignment` again before applying offsets. An invalid
+index or a shift that would cut off visible pixels also leaves the project unchanged. Use
 `allow_clipping: true` only to allow that loss deliberately. Inspect the
 result with `check_loop(project=...)` before exporting the GIF.
 

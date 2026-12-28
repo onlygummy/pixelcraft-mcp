@@ -106,7 +106,14 @@ class ProjectFrameEditingTest(unittest.TestCase):
         ]
         backend = write_project
         with patch("pixelcraft_mcp.tools.batch.write_project", wraps=backend) as save:
-            applied = call("batch", {"path": str(project), "frame_shifts": shifts})
+            applied = call(
+                "batch",
+                {
+                    "path": str(project),
+                    "frame_shifts": shifts,
+                    "project_revision": planned["project_revision"],
+                },
+            )
         save.assert_called_once()
         self.assertEqual(applied.structured_content["ok"], 7)
         self.assertTrue(
@@ -124,6 +131,7 @@ class ProjectFrameEditingTest(unittest.TestCase):
         )
 
     def test_clipping_or_bad_index_rejects_whole_plan_then_explicit_clipping_works(self):
+        plan = call("plan_frame_alignment", {"project": str(self.path)}).structured_content
         before = self.path.read_bytes()
         for invalid_shift in (
             {"frame_index": 0, "dx": -1, "dy": 0},
@@ -134,6 +142,7 @@ class ProjectFrameEditingTest(unittest.TestCase):
                 "batch",
                 {
                     "path": str(self.path),
+                    "project_revision": plan["project_revision"],
                     "frame_shifts": [
                         {"frame_index": 3, "dx": 1, "dy": 0},
                         invalid_shift,
@@ -148,6 +157,7 @@ class ProjectFrameEditingTest(unittest.TestCase):
             {
                 "path": str(self.path),
                 "allow_clipping": True,
+                "project_revision": plan["project_revision"],
                 "frame_shifts": [{"frame_index": 0, "dx": -1, "dy": 0}],
             },
         ).structured_content
@@ -211,6 +221,54 @@ class ProjectFrameEditingTest(unittest.TestCase):
         ).structured_content
         self.assertEqual(response["ok"], 0)
         self.assertIn("preserve frame dimensions", response["failed"][0])
+
+    def test_alignment_rejects_a_plan_after_an_embedded_frame_is_edited(self):
+        path = str(self.path)
+        plan = call("plan_frame_alignment", {"project": path}).structured_content
+        token = plan["project_revision"]
+        frame = plan["frames"][3]
+        shift = {key: frame[key] for key in ("frame_index", "dx", "dy")}
+        call(
+            "batch",
+            {
+                "path": path,
+                "frame_index": 3,
+                "operations": [{"op": "shift_canvas", "params": {"dx": 0, "dy": 1}}],
+            },
+        )
+        before_apply = self.path.read_bytes()
+        rejected = call(
+            "batch",
+            {
+                "path": path,
+                "project_revision": token,
+                "frame_shifts": [shift],
+            },
+            raise_on_error=False,
+        )
+        self.assertTrue(rejected.is_error)
+        self.assertIn("stale", rejected.content[0].text)
+        self.assertEqual(self.path.read_bytes(), before_apply)
+
+        new_plan = call("plan_frame_alignment", {"project": path}).structured_content
+        self.assertNotEqual(new_plan["project_revision"], token)
+        fresh = new_plan["frames"][3]
+        fresh_shift = {key: fresh[key] for key in ("frame_index", "dx", "dy")}
+        self.assertEqual(fresh["dy"], frame["dy"] - 1)
+        args = {"path": path, "frame_shifts": [fresh_shift]}
+        missing = call("batch", args, raise_on_error=False)
+        self.assertTrue(missing.is_error)
+        self.assertIn("requires project_revision", missing.content[0].text)
+        self.assertEqual(self.path.read_bytes(), before_apply)
+
+        args["project_revision"] = new_plan["project_revision"]
+        accepted = call("batch", args).structured_content
+        self.assertEqual(accepted["ok"], 1)
+        saved = self.path.read_bytes()
+        repeated = call("batch", args, raise_on_error=False)
+        self.assertTrue(repeated.is_error)
+        self.assertIn("stale", repeated.content[0].text)
+        self.assertEqual(self.path.read_bytes(), saved)
 
     def test_stale_frame_revision_cannot_overwrite_newer_project(self):
         _, images, revision = read_project_frames(self.path, [0])
