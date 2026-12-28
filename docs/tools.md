@@ -70,7 +70,7 @@ render with the exact returned revision:
 }
 ```
 
-Human variants are `chibi-pixel`, with a right-facing 16x32 three-quarter canvas; `classic-pixel` sword recipes have a 16x16
+Human variants are `chibi-pixel`, with a right-facing 24x32 three-quarter canvas; `classic-pixel` sword recipes have a 16x16
 canvas and configurable material and lighting. Each ID denotes one file. Style is independent of category; new styles can use distinct names (e.g. `human/male-retro`) in the same category, and the index reports style counts. No external upload or publication endpoint is enabled.
 `get_recipe` is useful as a reference even when designing an original sprite
 with `batch` instead of rendering the template directly.

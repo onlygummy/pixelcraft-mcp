@@ -4,7 +4,7 @@
   "style": "chibi-pixel",
   "name": "Female Human",
   "version": 1,
-  "description": "Chibi female human, 16x32, right-facing three-quarter pixel sprite with an oversized head and short body.",
+  "description": "Original right-facing three-quarter female chibi sprite, 24x32, with large expressive eyes, a rounded head, compact outfit and short limbs.",
   "tags": [
     "character",
     "female",
@@ -13,7 +13,7 @@
     "pixel-art"
   ],
   "canvas": {
-    "width": 16,
+    "width": 24,
     "height": 32
   },
   "parameters": {
@@ -43,66 +43,70 @@
     }
   },
   "reference": [
-    "Original chibi human with an oversized head, compact torso and short legs.",
-    "Use a right-facing three-quarter view; shift the nose and eyes toward the right edge, show more of the near arm, and angle the feet outward.",
-    "Keep the dark contour, compact hair/skin/clothing ramps, expressive eyes and transparent canvas.",
-    "Keep distinct head, torso, arms, legs and shoe regions for rigging."
+    "Use a head near half the visible sprite height and compact limbs; keep a consistent feet baseline.",
+    "Use a right-facing three-quarter view: the near eye is wider than the far eye, face features sit to the right, and feet point right.",
+    "Draw the silhouette first, then use broad, clean clusters and one top-left light. Use softer material-specific outlines rather than an all-black border.",
+    "Keep the expressive eye highlights, warm cheeks, and distinctive hair shape legible at native size. Preserve visible head, body, arms and feet for future rigging."
   ],
   "render": {
     "rows": [
-      "................",
-      ".....OOOOOO.....",
-      "...OOjjHHHHOO...",
-      "..OjjHHHHHHhOO..",
-      ".OjjHHHHHHHHhhO.",
-      ".OHjHHHHHHHHhhO.",
-      ".OhHHHHhSSSSLsO.",
-      ".OhHHHhLLLLSSsO.",
-      ".OhHHhLLLLSSSsO.",
-      ".OhHhSLSWeSWeSO.",
-      ".OhHhSLSSSSSLsO.",
-      ".OhHhSSLLSSSSsO.",
-      ".OhHhSLLSmSSsO..",
-      ".OhHHhssLLSSsO..",
-      ".OhHHHhssSSsO...",
-      ".OhHHHhsssssO...",
-      "..OhHHhOSSSO....",
-      "..OhHhOODccOO...",
-      "...OhhODDCCcOO..",
-      "...OhhODCDCCcO..",
-      "....OhODCDCCcO..",
-      "....OSDCCCCccO..",
-      "....OsCCCDCCcO..",
-      "....OccccccccO..",
-      ".....OQPPpOpO...",
-      ".....OQPppOppO..",
-      ".....OPPppOppO..",
-      ".....OPPppOppO..",
-      ".....OPPppObBO..",
-      ".....ObBBObbBO..",
-      ".....OOOOOOOOOO.",
-      "................"
+      "........................",
+      "............ooo.........",
+      "........oooooHoooo......",
+      ".....ooooHjjjHHHHhoo....",
+      ".....oHjjjjjHhhhHHHho...",
+      "....ohHjjjHHhooohhTao...",
+      "....oHjjjHhooLLLoohhho..",
+      "...ohHjjHhoLLLLLLLShho..",
+      "...ohHHHHhLWeeLLLWehho..",
+      "...ohHHHhoLWeeSSSeeSoo..",
+      "...ohHHHhLLeeeSSSeeSoo..",
+      "...ohhHhoLSSSSSSSmSSsz..",
+      "...oohHhSSrrSSSmmSrszo..",
+      "...oohhossSSSSSSSSSzho..",
+      "...ooohzsssSSSSSSsszho..",
+      "...ohHohzzzszzzzzzhhh...",
+      "...oohokkkTzSSzzckkh....",
+      "....okCkcDDTTTTTcckk....",
+      ".....kDCCDDTTTCCCcck....",
+      "....kCDCCDDDCCCCCcck....",
+      "....kCCCCDDDDCCCCccck...",
+      "....kCCCCCCCCCCCcccck...",
+      ".....SSzkCccaaccckSz....",
+      ".....zszkCcccccccksz....",
+      "........kcccccccck......",
+      "........kkkkkkkkkkp.....",
+      ".......pPQQPPppPPPp.....",
+      ".......ppPPPPppbbb......",
+      "........bbbbb.bBBTTb....",
+      ".......bBBBTTTbbbbbb....",
+      ".......bbbbbbbb.........",
+      "........................"
     ],
     "palette": {
-      "O": "#292632",
-      "e": "#33323e",
-      "m": "#945b59",
-      "p": "#343847",
-      "P": "#505c73",
-      "Q": "#748198",
-      "b": "#414051",
-      "B": "#6a6878",
-      "s": "#a66b55",
-      "S": "#dc9d77",
-      "L": "#f6c99b",
-      "h": "#422c36",
-      "H": "#684435",
-      "j": "#94603b",
-      "c": "#663548",
-      "C": "#a34c63",
-      "D": "#db8190",
-      "W": "#fff0cf",
-      "T": "#e5d6b7"
+      "e": "#33324b",
+      "W": "#fff4d8",
+      "m": "#94565f",
+      "p": "#43405c",
+      "P": "#66627f",
+      "Q": "#8a89a0",
+      "b": "#34364c",
+      "B": "#70788c",
+      "T": "#ede7cf",
+      "a": "#f1bc64",
+      "z": "#9a5d50",
+      "s": "#d18b70",
+      "S": "#f3bf91",
+      "L": "#ffe0b0",
+      "r": "#e8958b",
+      "o": "#413040",
+      "h": "#71424a",
+      "H": "#a35c4b",
+      "j": "#d68a5c",
+      "k": "#653c59",
+      "c": "#a55874",
+      "C": "#db7f94",
+      "D": "#f5b0aa"
     },
     "variants": [
       {
@@ -110,9 +114,11 @@
           "skin": "medium"
         },
         "palette": {
-          "s": "#84513e",
-          "S": "#b77b55",
-          "L": "#d99d72"
+          "z": "#75443f",
+          "s": "#a66b52",
+          "S": "#cf9268",
+          "L": "#ecc097",
+          "r": "#bf7772"
         }
       },
       {
@@ -120,9 +126,11 @@
           "skin": "dark"
         },
         "palette": {
-          "s": "#56372f",
-          "S": "#87543d",
-          "L": "#b47a51"
+          "z": "#513642",
+          "s": "#784c46",
+          "S": "#ab7456",
+          "L": "#d09a6d",
+          "r": "#ad6864"
         }
       },
       {
@@ -130,9 +138,10 @@
           "hair": "black"
         },
         "palette": {
-          "h": "#262439",
-          "H": "#3e3d53",
-          "j": "#57576a"
+          "o": "#2b2b41",
+          "h": "#43415b",
+          "H": "#62617c",
+          "j": "#8c86a3"
         }
       },
       {
@@ -140,19 +149,10 @@
           "hair": "blond"
         },
         "palette": {
-          "h": "#785139",
-          "H": "#b98644",
-          "j": "#e2b764"
-        }
-      },
-      {
-        "when": {
-          "outfit": "green"
-        },
-        "palette": {
-          "c": "#344e4b",
-          "C": "#4f806b",
-          "D": "#82b58a"
+          "o": "#74503f",
+          "h": "#aa7547",
+          "H": "#d9a955",
+          "j": "#ffe198"
         }
       },
       {
@@ -160,9 +160,21 @@
           "outfit": "blue"
         },
         "palette": {
-          "c": "#30405c",
-          "C": "#4c718d",
-          "D": "#83a4b4"
+          "k": "#28465b",
+          "c": "#3e718c",
+          "C": "#5ca6bf",
+          "D": "#83d1d6"
+        }
+      },
+      {
+        "when": {
+          "outfit": "green"
+        },
+        "palette": {
+          "k": "#314e55",
+          "c": "#4c8070",
+          "C": "#78b58c",
+          "D": "#b0d7a2"
         }
       }
     ]

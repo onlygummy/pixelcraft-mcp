@@ -11,6 +11,7 @@ from urllib.error import URLError
 from PIL import Image
 from test_server import call, call_args, registered_tools
 
+from pixelcraft_mcp.core.analysis import components, occupancy
 from pixelcraft_mcp.core.recipe_registry import RecipeRegistry, render_registry_recipe
 from pixelcraft_mcp.core.recipes import render_sword_v1
 from pixelcraft_mcp.projects import read_project
@@ -59,7 +60,7 @@ class RegistryTest(unittest.TestCase):
         )
         data = json.loads(result.content[0].text)
         self.assertEqual(data["revision"], revision)
-        self.assertEqual(data["recipe"]["canvas"], {"width": 16, "height": 32})
+        self.assertEqual(data["recipe"]["canvas"], {"width": 24, "height": 32})
         self.assertTrue(data["recipe"]["reference"])
         self.assertEqual(len(data["recipe"]["render"]["rows"]), 32)
         names = {tool.name for tool in registered_tools()}
@@ -98,6 +99,17 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(len(sword_images), 6)
         self.assertEqual(len(people), 2)
 
+    def test_chibi_human_silhouettes_are_connected_and_have_clear_margins(self):
+        for name in ("male", "female"):
+            with self.subTest(name=name):
+                _, definition = self.registry.get(f"human/{name}")
+                sprite, _ = render_registry_recipe(definition, {})
+                report = components(occupancy(sprite, 1), 1)
+                self.assertEqual(report["count"], 1)
+                self.assertEqual(report["single_pixels"], 0)
+                self.assertEqual(sprite.size, (24, 32))
+                self.assertEqual(sprite.getbbox(), (3, 1, 22, 31))
+
     def test_render_persists_pinned_selection_and_project_rerender(self):
         rev, _ = self.registry.snapshot()
         rendered = call(
@@ -115,7 +127,7 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(manifest.recipe, rendered["recipe"])
         assert manifest.recipe is not None
         self.assertEqual(manifest.recipe["registry_revision"], rev)
-        self.assertEqual(master.size, (16, 32))
+        self.assertEqual(master.size, (24, 32))
         copied = call(
             "render_sprite", {"recipe_path": str(path), "path": str(self.folder / "copy.png")}
         ).structured_content
@@ -150,7 +162,7 @@ class RegistryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             RegistryRecipe.model_validate(data)
         data = recipe.model_dump()
-        data["render"]["rows"][0] = "z" * 16
+        data["render"]["rows"][0] = "X" * data["canvas"]["width"]
         with self.assertRaises(ValueError):
             RegistryRecipe.model_validate(data)
         data = recipe.model_dump()

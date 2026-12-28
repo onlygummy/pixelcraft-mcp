@@ -6,7 +6,7 @@
       "category": "human",
       "style": "chibi-pixel",
       "name": "Female Human",
-      "description": "Chibi female human, 16x32, right-facing three-quarter pixel sprite with an oversized head and short body.",
+      "description": "Original right-facing three-quarter female chibi sprite, 24x32, with large expressive eyes, a rounded head, compact outfit and short limbs.",
       "tags": [
         "character",
         "female",
@@ -16,7 +16,7 @@
       ],
       "version": 1,
       "canvas": {
-        "width": 16,
+        "width": 24,
         "height": 32
       },
       "parameters": {
@@ -45,14 +45,14 @@
           ]
         }
       },
-      "sha256": "b638b097d42610b3201de51c6fcae33e4afc556255ab904aabf3d7dd3b90d020"
+      "sha256": "98ee817f420ba29e3cd4b3551bf7f2be9c9bf86330b2a11f008883562882a658"
     },
     {
       "id": "human/male",
       "category": "human",
       "style": "chibi-pixel",
       "name": "Male Human",
-      "description": "Chibi male human, 16x32, right-facing three-quarter pixel sprite with an oversized head and short body.",
+      "description": "Original right-facing three-quarter male chibi sprite, 24x32, with large expressive eyes, a rounded head, compact outfit and short limbs.",
       "tags": [
         "character",
         "male",
@@ -62,7 +62,7 @@
       ],
       "version": 1,
       "canvas": {
-        "width": 16,
+        "width": 24,
         "height": 32
       },
       "parameters": {
@@ -91,7 +91,7 @@
           ]
         }
       },
-      "sha256": "8d3f3db081e0e30d244cafd0f68e712076a95999f82b887c463c36b569267c31"
+      "sha256": "5a6a09e323e09014af90753fb34797154fbef8c7c13eb2d25b76706bbad730f0"
     },
     {
       "id": "sword/broad",
