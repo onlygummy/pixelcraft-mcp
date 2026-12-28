@@ -5,7 +5,7 @@ in-process FastMCP client, so no AI model is required.
 
 ## What is covered
 
-- Performance: latency and peak memory for six standard and three optional tool-call scenarios.
+- Performance: latency and peak memory for six standard and four optional tool-call scenarios.
 - Quality and regression: eleven golden-path scenarios whose lint, style_report,
   and check_loop metrics are checked against per-scenario thresholds.
 - Agent capability: deferred until an AI model is available.
@@ -20,6 +20,16 @@ a before/after comparison at 64x64, and alignment of 12 frames at 64x64.
 PNG generation is outside the measurement. The memory column measures Python
 allocations with tracemalloc; it is not the process peak RSS.
 
+
+## Multi-part rotation benchmark
+
+Run `uv run python -m benchmarks.perf --include-rotation --no-baseline` to add
+an articulated 10-part rig with parent joints and independent positive/negative
+rotation channels. It renders a 24-frame, 80x80 loop through `render_motion`.
+The atlas and `define_rig` setup are outside the timed calls. This scenario
+measures end-to-end rendering and frame writes, reporting median latency over
+five runs and peak Python allocations (tracemalloc, not total process RSS).
+The v0.0.4 baseline predates this workload.
 
 ## Recipe image regression
 
@@ -77,7 +87,7 @@ uv run ty check
 | File | Purpose |
 | --- | --- |
 | `benchmarks/harness.py` | In-process FastMCP client helpers, timing, memory, TempWorkspace |
-| `benchmarks/perf.py` | Six standard and three optional performance scenarios; writes the perf report |
+| `benchmarks/perf.py` | Six standard and four optional performance scenarios; writes the perf report |
 | `benchmarks/scenarios.py` | Eleven golden-path scenarios and their thresholds |
 | `benchmarks/quality.py` | Runs scenarios, collects metrics, checks thresholds; writes the quality report |
 | `benchmarks/baselines/perf_v0.0.4.json` | Committed v0.0.4 performance baseline |
