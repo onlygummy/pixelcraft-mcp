@@ -57,7 +57,7 @@ draw well.
 
 MCP clients send the whole visible tool list on every request. In the
 original 42-tool measurement, the full list took 134,733 characters (about 34k
-tokens). The server now registers 48 tools and `app.py` attaches FastMCP's
+tokens). The server now registers 50 tools and `app.py` attaches FastMCP's
 `BM25SearchTransform(max_results=5, always_visible=CORE_TOOLS,
 search_result_serializer=serialize_tools_for_output_markdown)`. `CORE_TOOLS`
 names 13 always-visible workflow tools; with the transform's synthetic

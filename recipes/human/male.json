@@ -1,0 +1,165 @@
+{
+  "id": "human/male",
+  "category": "human",
+  "name": "Male Human",
+  "version": 1,
+  "description": "Front-facing, fully clothed 16x32 pixel character with customizable skin, hair and outfit palettes.",
+  "tags": [
+    "character",
+    "male",
+    "front-view",
+    "pixel-art"
+  ],
+  "canvas": {
+    "width": 16,
+    "height": 32
+  },
+  "parameters": {
+    "skin": {
+      "default": "light",
+      "options": [
+        "light",
+        "medium",
+        "dark"
+      ]
+    },
+    "hair": {
+      "default": "brown",
+      "options": [
+        "brown",
+        "black",
+        "blond"
+      ]
+    },
+    "outfit": {
+      "default": "blue",
+      "options": [
+        "blue",
+        "red",
+        "green"
+      ]
+    }
+  },
+  "reference": [
+    "Front-facing standing pose, transparent background and readable silhouette.",
+    "Use a compact palette for skin, hair and clothing.",
+    "Preserve head, torso, arms, legs and shoe placement for animation rigging."
+  ],
+  "render": {
+    "rows": [
+      "................",
+      "................",
+      ".....OOOOOO.....",
+      "....OjHHHHhO....",
+      "....OHHHHHHO....",
+      "...OhjHHHhhhO...",
+      "...OhLLSSLshO...",
+      "...OhLeSSeshO...",
+      "...OhLSSSSshO...",
+      "...OOLSmSSsOO...",
+      "....OssSSssO....",
+      "....OOssssOO....",
+      "......LSSs......",
+      "....OODCCcOO....",
+      "..OOODCCcCcOOO..",
+      "..OccDCCCCcccO..",
+      "..OccDCCCCcccO..",
+      "..OccDCCCCcccO..",
+      "..OccDCCCCcccO..",
+      "..OccCCCCccccO..",
+      "..OSOccccccOsO..",
+      "..OSOOQQPPpOsO..",
+      "..OOOPP..ppOOO..",
+      "....OQP..PpO....",
+      "....OQP..PpO....",
+      "....OQP..PpO....",
+      "....OQP..PpO....",
+      "....OPP..ppO....",
+      "....OPP..ppO....",
+      "...ObBB..BBbO...",
+      "...OOOO..OOOO...",
+      "................"
+    ],
+    "palette": {
+      "O": "#252638",
+      "e": "#22243a",
+      "m": "#945b59",
+      "p": "#343847",
+      "P": "#505c73",
+      "Q": "#748198",
+      "b": "#414051",
+      "B": "#6a6878",
+      "s": "#a66b55",
+      "S": "#dc9d77",
+      "L": "#f6c99b",
+      "h": "#422c36",
+      "H": "#684435",
+      "j": "#94603b",
+      "c": "#30405c",
+      "C": "#4c718d",
+      "D": "#83a4b4"
+    },
+    "variants": [
+      {
+        "when": {
+          "skin": "medium"
+        },
+        "palette": {
+          "s": "#84513e",
+          "S": "#b77b55",
+          "L": "#d99d72"
+        }
+      },
+      {
+        "when": {
+          "skin": "dark"
+        },
+        "palette": {
+          "s": "#56372f",
+          "S": "#87543d",
+          "L": "#b47a51"
+        }
+      },
+      {
+        "when": {
+          "hair": "black"
+        },
+        "palette": {
+          "h": "#262439",
+          "H": "#3e3d53",
+          "j": "#57576a"
+        }
+      },
+      {
+        "when": {
+          "hair": "blond"
+        },
+        "palette": {
+          "h": "#785139",
+          "H": "#b98644",
+          "j": "#e2b764"
+        }
+      },
+      {
+        "when": {
+          "outfit": "red"
+        },
+        "palette": {
+          "c": "#6a3244",
+          "C": "#a64c55",
+          "D": "#da7c6a"
+        }
+      },
+      {
+        "when": {
+          "outfit": "green"
+        },
+        "palette": {
+          "c": "#344e4b",
+          "C": "#4f806b",
+          "D": "#82b58a"
+        }
+      }
+    ]
+  }
+}

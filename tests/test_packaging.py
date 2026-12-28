@@ -37,6 +37,10 @@ class WheelSkillFilesTest(unittest.TestCase):
             self.assertEqual(len(wheels), 1, f"expected one wheel, got {wheels}")
             with zipfile.ZipFile(wheels[0]) as zf:
                 names = set(zf.namelist())
+                self.assertFalse(
+                    any("/recipes/" in name or name.startswith("recipes/") for name in names),
+                    "Registry JSON must remain in the GitHub repository, not the wheel",
+                )
                 expected = ["SKILL.md"]
                 expected += [
                     f"references/{topic}.md" for topic in GUIDE_TOPICS if topic != "workflow"

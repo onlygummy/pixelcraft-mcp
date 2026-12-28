@@ -1,11 +1,11 @@
 # Tools
 
-This page lists the 48 registered tools grouped by purpose, explains how clients
+This page lists the 50 registered tools grouped by purpose, explains how clients
 discover them, and describes the conventions shared by all tools.
 
 ## Tool discovery
 
-The server registers 48 tools. A client listing shows the 13 core workflow
+The server registers 50 tools. A client listing shows the 13 core workflow
 tools (`guide`, `palettes`, `batch`, `render_sprite`, `inspect_canvas`, `lint`,
 `finish_piece`, `define_rig`, `render_motion`, `check_loop`, `export_png`,
 `export_gif`, `export_spritesheet`) plus `search_tools` and `call_tool`, for
@@ -25,7 +25,7 @@ regular tool, put its parameters under `params` inside `arguments`:
 }
 ```
 
-All 48 tools remain callable. Calling a hidden tool directly still works, but
+All 50 tools remain callable. Calling a hidden tool directly still works, but
 FastMCP clients log a warning that the tool is not listed; calling it through
 `call_tool` avoids the warning.
 
@@ -42,6 +42,55 @@ FastMCP clients log a warning that the tool is not listed; calling it through
 The individual drawing commands and the earlier `view_canvas`, `canvas_info`,
 and `ascii_view` remain available for existing clients. New workflows can use
 `draw_shape` and `inspect_canvas` as the shared entry points.
+
+### Recipe Registry
+
+Recipe data lives at the repository root in `recipes/<category>/<name>.json`.
+The server fetches the public GitHub `main` commit, the index at that commit,
+and only the definition requested. Registry files are not in the wheel.
+
+| Tool | Purpose |
+| --- | --- |
+| `search_recipes` | With no category, list categories and counts. Pass `category`, optional `query`, `tags`, and `limit` to find recipe IDs and compact metadata. |
+| `get_recipe` | Retrieve the full reference, parameter definitions, pixel grid and palettes for `id`, optionally pinned to `revision`. |
+| `render_sprite` | Pass `recipe_id`, `registry_revision`, and parameter choices to create a deterministic editable project or loose PNG. |
+
+For example, discover `human`, find `human/female`, read its reference, then
+render with the exact returned revision:
+
+```json
+{
+  "params": {
+    "recipe_id": "human/female",
+    "registry_revision": "<revision returned by search_recipes>",
+    "parameters": {"skin": "dark", "hair": "black", "outfit": "green"},
+    "name": "hero",
+    "preview": true
+  }
+}
+```
+
+Human variants have a 16x32 front-facing canvas; sword recipes have a 16x16
+canvas and configurable material and lighting. Each ID denotes one file.
+`get_recipe` is useful as a reference even when designing an original sprite
+with `batch` instead of rendering the template directly.
+
+Registry-created projects store the ID, recipe version, pinned revision and
+canonical parameter values. Reopen using `recipe_path` to reproduce the pinned
+recipe (or provide replacement `parameters`). Use `search_recipes(refresh=true)`
+to check for new entries; the cached index otherwise refreshes after one hour.
+A cached pinned index and definition work offline. If the definition has never
+been cached, the server needs GitHub access. Pass `revision` to `search_recipes` to inspect a pinned catalog. Set `PIXELCRAFT_RECIPE_CACHE` to
+choose the local cache directory. For development, explicitly set
+`PIXELCRAFT_RECIPE_DIR` to the checkout's `recipes/` directory; its revision
+is a `local-` digest of the index and is not a GitHub commit.
+
+To add a recipe, create one JSON file under its category, following the data
+shape of the existing recipes. The renderer is declarative: grid rows, literal
+hex palettes and validated parameter overrides only, with bounded dimensions
+and no executable code. Run `uv run python scripts/build_recipe_index.py` to
+regenerate `index.json` (metadata and SHA-256 per definition). CI validates the
+index and refuses stale or invalid recipes. Commit the new file and index.
 
 ### Render a recipe
 

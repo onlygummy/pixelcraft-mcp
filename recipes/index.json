@@ -1,0 +1,303 @@
+{
+  "version": 1,
+  "recipes": [
+    {
+      "id": "human/female",
+      "category": "human",
+      "name": "Female Human",
+      "description": "Front-facing, fully clothed 16x32 pixel character with customizable skin, hair and outfit palettes.",
+      "tags": [
+        "character",
+        "female",
+        "front-view",
+        "pixel-art"
+      ],
+      "version": 1,
+      "canvas": {
+        "width": 16,
+        "height": 32
+      },
+      "parameters": {
+        "skin": {
+          "default": "light",
+          "options": [
+            "light",
+            "medium",
+            "dark"
+          ]
+        },
+        "hair": {
+          "default": "brown",
+          "options": [
+            "brown",
+            "black",
+            "blond"
+          ]
+        },
+        "outfit": {
+          "default": "blue",
+          "options": [
+            "blue",
+            "red",
+            "green"
+          ]
+        }
+      },
+      "sha256": "ec6b58b371f8840a1b534945eb3f57caca067acb338911add1f6f6b151b2fe19"
+    },
+    {
+      "id": "human/male",
+      "category": "human",
+      "name": "Male Human",
+      "description": "Front-facing, fully clothed 16x32 pixel character with customizable skin, hair and outfit palettes.",
+      "tags": [
+        "character",
+        "male",
+        "front-view",
+        "pixel-art"
+      ],
+      "version": 1,
+      "canvas": {
+        "width": 16,
+        "height": 32
+      },
+      "parameters": {
+        "skin": {
+          "default": "light",
+          "options": [
+            "light",
+            "medium",
+            "dark"
+          ]
+        },
+        "hair": {
+          "default": "brown",
+          "options": [
+            "brown",
+            "black",
+            "blond"
+          ]
+        },
+        "outfit": {
+          "default": "blue",
+          "options": [
+            "blue",
+            "red",
+            "green"
+          ]
+        }
+      },
+      "sha256": "ac297f755eeadd81d6bdb2123442068ea49cd7ab2d02da372a93f072916b2f6a"
+    },
+    {
+      "id": "sword/broad",
+      "category": "sword",
+      "name": "Broadsword",
+      "description": "Wider blade silhouette with a substantial guard.",
+      "tags": [
+        "weapon",
+        "equipment",
+        "pixel-art",
+        "diagonal"
+      ],
+      "version": 1,
+      "canvas": {
+        "width": 16,
+        "height": 16
+      },
+      "parameters": {
+        "material": {
+          "default": "iron",
+          "options": [
+            "wood",
+            "iron",
+            "gold"
+          ]
+        },
+        "light": {
+          "default": "top_left",
+          "options": [
+            "top_left",
+            "bottom_right"
+          ]
+        }
+      },
+      "sha256": "607ecb20e6870ef85465f3a39eeabd01dd89c08a1b6b6b14e29ffa71615f0675"
+    },
+    {
+      "id": "sword/greatsword",
+      "category": "sword",
+      "name": "Greatsword",
+      "description": "Heavy, broad two-handed silhouette.",
+      "tags": [
+        "weapon",
+        "equipment",
+        "pixel-art",
+        "diagonal"
+      ],
+      "version": 1,
+      "canvas": {
+        "width": 16,
+        "height": 16
+      },
+      "parameters": {
+        "material": {
+          "default": "iron",
+          "options": [
+            "wood",
+            "iron",
+            "gold"
+          ]
+        },
+        "light": {
+          "default": "top_left",
+          "options": [
+            "top_left",
+            "bottom_right"
+          ]
+        }
+      },
+      "sha256": "52651f673f56c4182803e8430ac359bcaedfb5780ffefa2346792e14d680c2b2"
+    },
+    {
+      "id": "sword/katana",
+      "category": "sword",
+      "name": "Katana",
+      "description": "Narrow curved blade with simple guard.",
+      "tags": [
+        "weapon",
+        "equipment",
+        "pixel-art",
+        "diagonal"
+      ],
+      "version": 1,
+      "canvas": {
+        "width": 16,
+        "height": 16
+      },
+      "parameters": {
+        "material": {
+          "default": "iron",
+          "options": [
+            "wood",
+            "iron",
+            "gold"
+          ]
+        },
+        "light": {
+          "default": "top_left",
+          "options": [
+            "top_left",
+            "bottom_right"
+          ]
+        }
+      },
+      "sha256": "5e843589a369588d65613d9b5762988de9be86e3ca579482f8cd4b6d475bc169"
+    },
+    {
+      "id": "sword/rapier",
+      "category": "sword",
+      "name": "Rapier",
+      "description": "Thin blade and open decorative guard.",
+      "tags": [
+        "weapon",
+        "equipment",
+        "pixel-art",
+        "diagonal"
+      ],
+      "version": 1,
+      "canvas": {
+        "width": 16,
+        "height": 16
+      },
+      "parameters": {
+        "material": {
+          "default": "iron",
+          "options": [
+            "wood",
+            "iron",
+            "gold"
+          ]
+        },
+        "light": {
+          "default": "top_left",
+          "options": [
+            "top_left",
+            "bottom_right"
+          ]
+        }
+      },
+      "sha256": "ed0d2554d5814c4b93ebe4e85db7509420397afc06f8a5b9ce102220e8eb5fe1"
+    },
+    {
+      "id": "sword/short",
+      "category": "sword",
+      "name": "Short Sword",
+      "description": "Compact blade suited to starter items.",
+      "tags": [
+        "weapon",
+        "equipment",
+        "pixel-art",
+        "diagonal"
+      ],
+      "version": 1,
+      "canvas": {
+        "width": 16,
+        "height": 16
+      },
+      "parameters": {
+        "material": {
+          "default": "iron",
+          "options": [
+            "wood",
+            "iron",
+            "gold"
+          ]
+        },
+        "light": {
+          "default": "top_left",
+          "options": [
+            "top_left",
+            "bottom_right"
+          ]
+        }
+      },
+      "sha256": "62bbcce120f0085680da526fcc23dc06d4d24d9629b1de86111b6e79daef87a0"
+    },
+    {
+      "id": "sword/straight",
+      "category": "sword",
+      "name": "Straight Sword",
+      "description": "Balanced diagonal blade with a small tapered tip.",
+      "tags": [
+        "weapon",
+        "equipment",
+        "pixel-art",
+        "diagonal"
+      ],
+      "version": 1,
+      "canvas": {
+        "width": 16,
+        "height": 16
+      },
+      "parameters": {
+        "material": {
+          "default": "iron",
+          "options": [
+            "wood",
+            "iron",
+            "gold"
+          ]
+        },
+        "light": {
+          "default": "top_left",
+          "options": [
+            "top_left",
+            "bottom_right"
+          ]
+        }
+      },
+      "sha256": "8fc32a4077db9eec68571f444bec3b767a949e70118fc155427ce700b96b1868"
+    }
+  ]
+}

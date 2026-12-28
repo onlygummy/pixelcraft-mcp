@@ -23,9 +23,9 @@ from pixelcraft_mcp.preview import review_canvas
 from pixelcraft_mcp.server import mcp
 from pixelcraft_mcp.skills import SKILL_NAME
 
-EXPECTED_TOOL_COUNT = 48
+EXPECTED_TOOL_COUNT = 50
 EXPECTED_VISIBLE_TOOL_COUNT = len(CORE_TOOLS) + 2
-EXPECTED_OUTPUT_SCHEMA_TOOLS = 48
+EXPECTED_OUTPUT_SCHEMA_TOOLS = 50
 CAPABILITY_TAGS = {
     "craft",
     "drawing",
@@ -335,6 +335,8 @@ class ToolSurfaceTest(unittest.TestCase):
                 "tips",
             },
             "palettes": {"palettes", "tip", "name", "colors", "notes"},
+            "search_recipes": {"revision", "categories", "recipes", "total"},
+            "get_recipe": {"revision", "recipe"},
         }
         for name, fields in expected.items():
             schema = tools[name].output_schema

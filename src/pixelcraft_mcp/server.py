@@ -19,6 +19,7 @@ from pixelcraft_mcp.tools import (
     projects,
     recipes,
     reference,
+    registry,
     rig,
     shapes,
 )

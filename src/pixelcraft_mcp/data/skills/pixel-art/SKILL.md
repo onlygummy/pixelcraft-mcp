@@ -26,7 +26,7 @@ Do not use for photo editing, vector graphics, or non-pixel-art illustration.
 
 ## Workflow
 
-For a supported item, start with `render_sprite` to create a project with an
+For a supported item, find `search_recipes` via `search_tools`, list categories first, and use `get_recipe` for the selected reference. Pass its recipe ID and revision to `render_sprite` to create a project with an
 embedded recipe. For a custom design, pass the desired .pixelcraft `path` to
 `batch` and start with `create_canvas`. In either case, inspect with
 `inspect_canvas`, edit with `batch` and `draw_shape`, and export only the

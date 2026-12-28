@@ -105,9 +105,28 @@ together. Inspect and edit the same path, then export PNG, GIF, or a spritesheet
 when needed. Custom artwork can start with `create_canvas` and a .pixelcraft
 path; existing loose assets can be copied into a project with `import_project`.
 
+## Recipe Registry
+
+The category-first [recipe catalog](recipes/) lives at the repository root,
+not inside the installed package. The initial collection contains `human/male`,
+`human/female`, and six sword types (`straight`, `broad`, `short`, `greatsword`,
+`katana`, `rapier`). Each file has its own metadata, style reference, parameters,
+and declarative pixel grid/palettes. Discover it with:
+
+1. `search_recipes()` to list categories.
+2. `search_recipes(category="human")` to list matching recipes.
+3. `get_recipe(id="human/male", revision=<revision>)` to read the reference.
+4. `render_sprite(recipe_id="human/male", registry_revision=<revision>, parameters={"outfit":"green"}, name="hero")` to create a project.
+
+The returned GitHub commit revision pins the exact recipe data; the engine caches
+validated files for offline reuse. New recipes in the repository are discoverable
+without publishing a new package. Legacy inline sword recipes remain supported.
+See [Recipe Registry workflow](docs/tools.md#recipe-registry) for offline operation
+and recipe authoring.
+
 ## Docs
 
-- [Tools](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/tools.md): all 48 tools by group, tool discovery (13 core tools listed, the rest found with `search_tools`), and shared conventions
+- [Tools](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/tools.md): all 50 tools by group, tool discovery (13 core tools listed, the rest found with `search_tools`), and shared conventions
 - [Animation](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/animation.md): rig one drawing and render a motion cycle
 - [Design](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/design.md): why the server is built this way, work folder layout, and token cost
 - [Developing](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/developing.md): run from source, test, and publish

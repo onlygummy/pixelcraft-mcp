@@ -1,0 +1,223 @@
+{
+  "id": "sword/katana",
+  "category": "sword",
+  "name": "Katana",
+  "version": 1,
+  "description": "Narrow curved blade with simple guard.",
+  "tags": [
+    "weapon",
+    "equipment",
+    "pixel-art",
+    "diagonal"
+  ],
+  "canvas": {
+    "width": 16,
+    "height": 16
+  },
+  "parameters": {
+    "material": {
+      "default": "iron",
+      "options": [
+        "wood",
+        "iron",
+        "gold"
+      ]
+    },
+    "light": {
+      "default": "top_left",
+      "options": [
+        "top_left",
+        "bottom_right"
+      ]
+    }
+  },
+  "reference": [
+    "Use the diagonal silhouette and a one-pixel transparent margin.",
+    "Narrow curved blade with simple guard.",
+    "Keep the material palette compact; use contrasting contour and highlight colors."
+  ],
+  "render": {
+    "rows": [
+      "................",
+      "................",
+      ".............OO.",
+      "............OSO.",
+      "..........OOSSO.",
+      ".........OBSSSO.",
+      ".......OOBSSOO..",
+      "....G.OHBSOO....",
+      "...GAGHBSO......",
+      "....GAASO.......",
+      "...R.GgG........",
+      "..RrR.GgG.......",
+      ".GArrR.G........",
+      "..GgR...........",
+      "...G............",
+      "................"
+    ],
+    "palette": {
+      "O": "#252b3e",
+      "S": "#566c86",
+      "B": "#8ba6b7",
+      "H": "#d5e7db",
+      "G": "#3e2939",
+      "g": "#97613d",
+      "A": "#d4a25a",
+      "R": "#332635",
+      "r": "#594052",
+      "W": "#886b70"
+    },
+    "variants": [
+      {
+        "when": {
+          "material": "wood",
+          "light": "top_left"
+        },
+        "rows": [
+          "................",
+          "................",
+          ".............OO.",
+          "............OSO.",
+          "..........OOSSO.",
+          ".........OBSSSO.",
+          ".......OOBSSOO..",
+          "....G.OHBSOO....",
+          "...GAGBBSO......",
+          "....GAASO.......",
+          "...R.GgG........",
+          "..RrR.GgG.......",
+          ".GArrR.G........",
+          "..GgR...........",
+          "...G............",
+          "................"
+        ],
+        "palette": {
+          "O": "#392526",
+          "S": "#754539",
+          "B": "#aa6b43",
+          "H": "#d4975b"
+        }
+      },
+      {
+        "when": {
+          "material": "wood",
+          "light": "bottom_right"
+        },
+        "rows": [
+          "................",
+          "................",
+          ".............OO.",
+          "............OBO.",
+          "..........OOHBO.",
+          ".........OBHHHO.",
+          ".......OOBBBOO..",
+          "....G.OSBHOO....",
+          "...GgGSBHO......",
+          "....GgABO.......",
+          "...R.GAG........",
+          "..RrR.GAG.......",
+          ".GgrrR.G........",
+          "..GAR...........",
+          "...G............",
+          "................"
+        ],
+        "palette": {
+          "O": "#392526",
+          "S": "#754539",
+          "B": "#aa6b43",
+          "H": "#d4975b"
+        }
+      },
+      {
+        "when": {
+          "material": "iron",
+          "light": "bottom_right"
+        },
+        "rows": [
+          "................",
+          "................",
+          ".............OO.",
+          "............OHO.",
+          "..........OOHHO.",
+          ".........OBHHHO.",
+          ".......OOBHHOO..",
+          "....G.OSBHOO....",
+          "...GgGSBHO......",
+          "....GgAHO.......",
+          "...R.GAG........",
+          "..RrR.GAG.......",
+          ".GgrrR.G........",
+          "..GAR...........",
+          "...G............",
+          "................"
+        ],
+        "palette": {
+          "O": "#252b3e",
+          "S": "#566c86",
+          "B": "#8ba6b7",
+          "H": "#d5e7db"
+        }
+      },
+      {
+        "when": {
+          "material": "gold",
+          "light": "top_left"
+        },
+        "rows": [
+          "................",
+          "................",
+          ".............OO.",
+          "............OSO.",
+          "..........OOSSO.",
+          ".........OBSSSO.",
+          ".......OOBSSOO..",
+          "....G.OHBSOO....",
+          "...GAGHBSO......",
+          "....GAASO.......",
+          "...R.GgG........",
+          "..RrR.GgG.......",
+          ".GArrR.G........",
+          "..GgR...........",
+          "...G............",
+          "................"
+        ],
+        "palette": {
+          "O": "#493043",
+          "S": "#9d573b",
+          "B": "#d7993e",
+          "H": "#ffe29a"
+        }
+      },
+      {
+        "when": {
+          "material": "gold",
+          "light": "bottom_right"
+        },
+        "rows": [
+          "................",
+          "................",
+          ".............OO.",
+          "............OHO.",
+          "..........OOHHO.",
+          ".........OBHHHO.",
+          ".......OOBHHOO..",
+          "....G.OSBHOO....",
+          "...GgGSBHO......",
+          "....GgAHO.......",
+          "...R.GAG........",
+          "..RrR.GAG.......",
+          ".GgrrR.G........",
+          "..GAR...........",
+          "...G............",
+          "................"
+        ],
+        "palette": {
+          "O": "#493043",
+          "S": "#9d573b",
+          "B": "#d7993e",
+          "H": "#ffe29a"
+        }
+      }
+    ]
+  }
+}

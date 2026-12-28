@@ -1,0 +1,223 @@
+{
+  "id": "sword/greatsword",
+  "category": "sword",
+  "name": "Greatsword",
+  "version": 1,
+  "description": "Heavy, broad two-handed silhouette.",
+  "tags": [
+    "weapon",
+    "equipment",
+    "pixel-art",
+    "diagonal"
+  ],
+  "canvas": {
+    "width": 16,
+    "height": 16
+  },
+  "parameters": {
+    "material": {
+      "default": "iron",
+      "options": [
+        "wood",
+        "iron",
+        "gold"
+      ]
+    },
+    "light": {
+      "default": "top_left",
+      "options": [
+        "top_left",
+        "bottom_right"
+      ]
+    }
+  },
+  "reference": [
+    "Use the diagonal silhouette and a one-pixel transparent margin.",
+    "Heavy, broad two-handed silhouette.",
+    "Keep the material palette compact; use contrasting contour and highlight colors."
+  ],
+  "render": {
+    "rows": [
+      "................",
+      ".............OO.",
+      "..........OOOHO.",
+      ".......OOOHHHO..",
+      "......OHHHHBSO..",
+      ".....OHHHHBSSO..",
+      "...GOHHHHBSSO...",
+      "..GAAHHHBSSSO...",
+      "..GAAAHBSSSSO...",
+      "...GAAASSSSO....",
+      "...RAAggSSO.....",
+      "..RrrggggO......",
+      ".GArrRGggG......",
+      "..GgR..GG.......",
+      "...G............",
+      "................"
+    ],
+    "palette": {
+      "O": "#252b3e",
+      "S": "#566c86",
+      "B": "#8ba6b7",
+      "H": "#d5e7db",
+      "G": "#3e2939",
+      "g": "#97613d",
+      "A": "#d4a25a",
+      "R": "#332635",
+      "r": "#594052",
+      "W": "#886b70"
+    },
+    "variants": [
+      {
+        "when": {
+          "material": "wood",
+          "light": "top_left"
+        },
+        "rows": [
+          "................",
+          ".............OO.",
+          "..........OOOBO.",
+          ".......OOOHHBO..",
+          "......OBBBHBSO..",
+          ".....OHHBBBSSO..",
+          "...GOBHHHBSSO...",
+          "..GAABBHBSSSO...",
+          "..GAAABBSSSSO...",
+          "...GAAASSSSO....",
+          "...RAAggSSO.....",
+          "..RrrggggO......",
+          ".GArrRGggG......",
+          "..GgR..GG.......",
+          "...G............",
+          "................"
+        ],
+        "palette": {
+          "O": "#392526",
+          "S": "#754539",
+          "B": "#aa6b43",
+          "H": "#d4975b"
+        }
+      },
+      {
+        "when": {
+          "material": "wood",
+          "light": "bottom_right"
+        },
+        "rows": [
+          "................",
+          ".............OO.",
+          "..........OOOBO.",
+          ".......OOOSSBO..",
+          "......OSSSSBHO..",
+          ".....OSSSSBHHO..",
+          "...GOSSSSBBBO...",
+          "..GggSSSBHBBO...",
+          "..GgggSBHHHBO...",
+          "...GggABBHHO....",
+          "...RgAAABBO.....",
+          "..RrrAAAAO......",
+          ".GgrrRGAAG......",
+          "..GAR..GG.......",
+          "...G............",
+          "................"
+        ],
+        "palette": {
+          "O": "#392526",
+          "S": "#754539",
+          "B": "#aa6b43",
+          "H": "#d4975b"
+        }
+      },
+      {
+        "when": {
+          "material": "iron",
+          "light": "bottom_right"
+        },
+        "rows": [
+          "................",
+          ".............OO.",
+          "..........OOOHO.",
+          ".......OOOSSHO..",
+          "......OSSSSBHO..",
+          ".....OSSSSBHHO..",
+          "...GOSSSSBHHO...",
+          "..GggSSSBHHHO...",
+          "..GgggSBHHHHO...",
+          "...GggAHHHHO....",
+          "...RgAAAHHO.....",
+          "..RrrAAAAO......",
+          ".GgrrRGAAG......",
+          "..GAR..GG.......",
+          "...G............",
+          "................"
+        ],
+        "palette": {
+          "O": "#252b3e",
+          "S": "#566c86",
+          "B": "#8ba6b7",
+          "H": "#d5e7db"
+        }
+      },
+      {
+        "when": {
+          "material": "gold",
+          "light": "top_left"
+        },
+        "rows": [
+          "................",
+          ".............OO.",
+          "..........OOOHO.",
+          ".......OOOHHHO..",
+          "......OHHHHBSO..",
+          ".....OHHHHBSSO..",
+          "...GOHHHHBSSO...",
+          "..GAAHHHBSSSO...",
+          "..GAAAHBSSSSO...",
+          "...GAAASSSSO....",
+          "...RAAggSSO.....",
+          "..RrrggggO......",
+          ".GArrRGggG......",
+          "..GgR..GG.......",
+          "...G............",
+          "................"
+        ],
+        "palette": {
+          "O": "#493043",
+          "S": "#9d573b",
+          "B": "#d7993e",
+          "H": "#ffe29a"
+        }
+      },
+      {
+        "when": {
+          "material": "gold",
+          "light": "bottom_right"
+        },
+        "rows": [
+          "................",
+          ".............OO.",
+          "..........OOOHO.",
+          ".......OOOSSHO..",
+          "......OSSSSBHO..",
+          ".....OSSSSBHHO..",
+          "...GOSSSSBHHO...",
+          "..GggSSSBHHHO...",
+          "..GgggSBHHHHO...",
+          "...GggAHHHHO....",
+          "...RgAAAHHO.....",
+          "..RrrAAAAO......",
+          ".GgrrRGAAG......",
+          "..GAR..GG.......",
+          "...G............",
+          "................"
+        ],
+        "palette": {
+          "O": "#493043",
+          "S": "#9d573b",
+          "B": "#d7993e",
+          "H": "#ffe29a"
+        }
+      }
+    ]
+  }
+}
