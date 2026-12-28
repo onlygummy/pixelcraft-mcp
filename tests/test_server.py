@@ -23,9 +23,9 @@ from pixelcraft_mcp.preview import review_canvas
 from pixelcraft_mcp.server import mcp
 from pixelcraft_mcp.skills import SKILL_NAME
 
-EXPECTED_TOOL_COUNT = 44
+EXPECTED_TOOL_COUNT = 46
 EXPECTED_VISIBLE_TOOL_COUNT = len(CORE_TOOLS) + 2
-EXPECTED_OUTPUT_SCHEMA_TOOLS = 44
+EXPECTED_OUTPUT_SCHEMA_TOOLS = 46
 CAPABILITY_TAGS = {
     "craft",
     "drawing",

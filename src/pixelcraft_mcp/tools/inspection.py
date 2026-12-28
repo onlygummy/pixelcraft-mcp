@@ -9,6 +9,7 @@ from fastmcp.utilities.types import Image
 from PIL import Image as PILImage
 
 from pixelcraft_mcp.app import tool
+from pixelcraft_mcp.core import analysis
 from pixelcraft_mcp.core.color import color_hex
 from pixelcraft_mcp.core.grid import ascii_view as render_ascii_grid
 from pixelcraft_mcp.files import load_canvas
@@ -31,6 +32,7 @@ from pixelcraft_mcp.schemas import (
     ViewCanvasResult,
     ViewInput,
 )
+from pixelcraft_mcp.tools.analysis import check_analysis_size
 
 
 def ascii_region(img: PILImage.Image, region: AsciiRegion) -> str:
@@ -136,15 +138,48 @@ async def inspect_canvas(params: InspectCanvasInput) -> ToolResult:
 
     By default, returns the most-used colors and a nearest-neighbor PNG
     preview. Use grid=true for coordinate labels, image=false for text-only
-    output, or ascii_region to include a character grid and color legend
-    for precise pixel inspection.
+    output, or ascii_region to include a character grid and color legend.
+
+    Optional measurements include connected components, sprites separated by
+    transparent gutters, weak color contrast along shared edges, opposing
+    tile seams, and mirror symmetry. Use tile_preview for a 3x3 tiling.
     """
     path, img, _ = load_canvas(params.path)
+    if (
+        params.components
+        or params.sheet_regions
+        or params.edge_contrast
+        or params.tile_seams
+        or params.tile_preview
+        or params.symmetry_axis
+    ):
+        check_analysis_size(img)
     payload = _canvas_info(path, img, params.top_n)
     if params.ascii_region is not None:
         payload["ascii"] = ascii_region(img, params.ascii_region)
+    if params.components or params.sheet_regions:
+        mask = analysis.occupancy(img, params.alpha_min)
+        if params.components:
+            payload["components"] = analysis.components(mask, params.detail_limit)
+        if params.sheet_regions:
+            payload["sheet_regions"] = analysis.sheet_regions(mask, params.detail_limit)
+    if params.edge_contrast:
+        payload["edge_contrast"] = analysis.edge_contrast(img, params.detail_limit)
+    if params.tile_seams or params.tile_preview:
+        payload["tile_seams"] = analysis.tile_seams(img, params.detail_limit)
+    if params.symmetry_axis:
+        payload["symmetry"] = analysis.symmetry(img, params.symmetry_axis, params.detail_limit)
     if not params.image:
         return text_result(payload)
+    if params.tile_preview:
+        repeated = PILImage.new("RGBA", (img.width * 3, img.height * 3))
+        for row in range(3):
+            for column in range(3):
+                repeated.paste(img, (column * img.width, row * img.height))
+        # Tiling uses automatic display scale and omits the coordinate grid.
+        scale = auto_scale(repeated)
+        payload.update(tile_preview=True, scale=scale, grid=False)
+        return image_result(payload, json.dumps(payload, indent=2), preview_image(repeated, scale))
     scale = params.scale or auto_scale(img)
     payload.update(scale=scale, grid=params.grid)
     return image_result(

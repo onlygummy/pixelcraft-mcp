@@ -24,13 +24,16 @@ import json
 import statistics
 import time
 from collections.abc import Awaitable, Callable
+from random import Random
 from typing import Any
 
 from fastmcp import Client
+from PIL import Image, ImageDraw
 
 from benchmarks.harness import (
     TempWorkspace,
     call_on,
+    call_sync,
     compare_perf_results,
     load_json,
     peak_memory_mb,
@@ -105,8 +108,6 @@ def scenario_batch_20_draw_line(size: int) -> dict:
     def sync_run():
         with TempWorkspace() as d:
             canvas = d / f"batch_{size}.png"
-            from benchmarks.harness import call_sync
-
             call_sync("create_canvas", {"path": str(canvas), "width": size, "height": size})
             ops = [
                 {
@@ -184,8 +185,6 @@ def scenario_render_motion_bob() -> dict:
         with TempWorkspace() as d:
             canvas = d / "sprite.png"
             rig = d / "sprite_rig.json"
-            from benchmarks.harness import call_sync
-
             call_sync("create_canvas", {"path": str(canvas), "width": 16, "height": 16})
             call_sync(
                 "draw_rect",
@@ -258,8 +257,6 @@ def scenario_export_png_8x() -> dict:
     def sync_run():
         with TempWorkspace() as d:
             canvas = d / "sprite.png"
-            from benchmarks.harness import call_sync
-
             call_sync("create_canvas", {"path": str(canvas), "width": 16, "height": 16})
             call_sync(
                 "draw_rect",
@@ -326,8 +323,6 @@ def scenario_finish_piece() -> dict:
         with TempWorkspace() as d:
             canvas = d / "sprite.png"
             out = d / "finished@4x.png"
-            from benchmarks.harness import call_sync
-
             call_sync("create_canvas", {"path": str(canvas), "width": 16, "height": 16})
             call_sync(
                 "paint_grid",
@@ -391,8 +386,6 @@ def scenario_style_report() -> dict:
     def sync_run():
         with TempWorkspace() as d:
             canvas = d / "sprite.png"
-            from benchmarks.harness import call_sync
-
             call_sync("create_canvas", {"path": str(canvas), "width": 16, "height": 16})
             call_sync(
                 "draw_rect",
@@ -416,7 +409,59 @@ def scenario_style_report() -> dict:
     }
 
 
-def run_all() -> dict:
+def analysis_scenarios() -> list[dict]:
+    """Measure pixel analysis with PNG fixtures generated outside the timed calls."""
+    with TempWorkspace() as directory:
+        size = 512
+        tile = directory / "high_color.png"
+        random_rgb = Random(21).randbytes(size * size * 3)
+        Image.frombytes("RGB", (size, size), random_rgb).save(tile)
+        frames = []
+        for i in range(12):
+            frame = Image.new("RGBA", (64, 64))
+            ImageDraw.Draw(frame).rectangle((9, 8 + i, 35, 40 + i), fill="crimson")
+            path = directory / f"frame_{i:02d}.png"
+            frame.save(path)
+            frames.append(str(path))
+
+        workloads = [
+            (
+                "inspect_canvas_high_color_512x512",
+                "inspect_canvas",
+                {"path": str(tile), "image": False, "edge_contrast": True},
+                "edge_contrast",
+            ),
+            (
+                "compare_canvas_64x64",
+                "compare_canvas",
+                {"before": frames[0], "after": frames[-1]},
+                "changed",
+            ),
+            (
+                "plan_frame_alignment_12x64x64",
+                "plan_frame_alignment",
+                {"frame_paths": frames},
+                "frames",
+            ),
+        ]
+        return [_measure_analysis(*workload) for workload in workloads]
+
+
+def _measure_analysis(scenario_id: str, tool: str, params: dict, expected: str) -> dict:
+    async def run_once(client):
+        payload = structured(await call_on(client, tool, params))
+        assert payload is not None and payload[expected], payload
+
+    stats = time_async_runs(lambda: run_once, n=3)
+    memory = peak_memory_mb(lambda: call_sync(tool, params))
+    return {
+        "id": scenario_id,
+        "category": "performance",
+        "metrics": {**stats, "peak_memory_mb": memory},
+    }
+
+
+def run_all(*, include_analysis: bool = False) -> dict:
     scenarios = [
         scenario_batch_20_draw_line(64),
         scenario_batch_20_draw_line(256),
@@ -425,6 +470,8 @@ def run_all() -> dict:
         scenario_finish_piece(),
         scenario_style_report(),
     ]
+    if include_analysis:
+        scenarios.extend(analysis_scenarios())
     return {
         "suite": "perf",
         "version": "0.0.4",
@@ -442,9 +489,12 @@ def main(argv: list[str] | None = None) -> None:
         "--tolerance", type=float, default=20.0, help="Regression tolerance in percent"
     )
     parser.add_argument("--no-baseline", action="store_true", help="Skip baseline comparison")
+    parser.add_argument(
+        "--include-analysis", action="store_true", help="Include the three pixel-analysis workloads"
+    )
     args = parser.parse_args(argv)
 
-    result = run_all()
+    result = run_all(include_analysis=args.include_analysis)
 
     comparison = None
     if not args.no_baseline and args.baseline.exists():

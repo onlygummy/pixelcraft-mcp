@@ -70,7 +70,7 @@ The examples use `@latest`, which selects the newest release. To pin a release, 
 
 ## Docs
 
-- [Tools](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/tools.md): all 44 tools by group, tool discovery (13 core tools listed, the rest found with `search_tools`), and shared conventions
+- [Tools](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/tools.md): all 46 tools by group, tool discovery (13 core tools listed, the rest found with `search_tools`), and shared conventions
 - [Animation](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/animation.md): rig one drawing and render a motion cycle
 - [Design](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/design.md): why the server is built this way, work folder layout, and token cost
 - [Developing](https://github.com/onlygummy/pixelcraft-mcp/blob/main/docs/developing.md): run from source, test, and publish

@@ -1,11 +1,11 @@
 # Tools
 
-This page lists the 44 registered tools grouped by purpose, explains how clients
+This page lists the 46 registered tools grouped by purpose, explains how clients
 discover them, and describes the conventions shared by all tools.
 
 ## Tool discovery
 
-The server registers 44 tools. A client listing shows the 13 core workflow
+The server registers 46 tools. A client listing shows the 13 core workflow
 tools (`guide`, `palettes`, `batch`, `view_canvas`, `canvas_info`, `lint`,
 `finish_piece`, `define_rig`, `render_motion`, `check_loop`, `export_png`,
 `export_gif`, `export_spritesheet`) plus `search_tools` and `call_tool`, for
@@ -25,7 +25,7 @@ regular tool, put its parameters under `params` inside `arguments`:
 }
 ```
 
-All 44 tools remain callable. Calling a hidden tool directly still works, but
+All 46 tools remain callable. Calling a hidden tool directly still works, but
 FastMCP clients log a warning that the tool is not listed; calling it through
 `call_tool` avoids the warning.
 
@@ -92,6 +92,7 @@ operation inherits the batch path:
 | `render_motion` | Generate a whole loop from one rigged sprite; returns a `loop` report for the rendered frames and can write the GIF or spritesheet in the same call |
 | `motions` | Built-in cycles: walk, run, idle, bob, squash_land |
 | `duplicate_canvas` | Start the next frame from the current one |
+| `plan_frame_alignment` | Calculate integer `dx` and `dy` shifts to align frame ground or centers. Returns per-frame clipping counts. |
 | `onion_view` | Current frame over faded ghosts of up to 3 earlier frames |
 | `view_frames` | Filmstrip contact sheet |
 | `check_loop` | Measure a frame loop: per-frame changed pixels, ground shift, and a seam verdict (clean, jump, duplicate, static); optional filmstrip |
@@ -104,9 +105,44 @@ operation inherits the batch path:
 | Tool | Purpose |
 | --- | --- |
 | `inspect_canvas` | Dimensions and palette plus a PNG preview by default. Set `image: false` for text only and supply `ascii_region` for a coordinate-labeled character grid. |
+| `compare_canvas` | Compare equal-sized before/after PNGs; returns change bounds, added/removed/modified counts, and changes outside an optional expected region. |
 | `view_canvas` | Render the canvas; `grid: true` adds labeled 8px coordinate gridlines |
 | `canvas_info` | Dimensions and palette report without rendering |
 | `export_png` | Nearest-neighbor upscaled PNG export; `name` builds `<name>@<scale>x.png`, or the source canvas derives the name |
+
+### Calculate pixel geometry and verify edits
+
+Pass `image: false` to `inspect_canvas` for text-only analysis. Each measurement
+is opt-in. Coordinates are zero-based, and rectangles use `x`, `y`, `width`,
+and `height`. Detail lists default to 12 entries and can be increased up to 64.
+Counts are for the whole measurement.
+
+| Option | Measurement |
+| --- | --- |
+| `components: true` | Alpha bounds, occupied pixel count, 4-connected component count, single-pixel count, and the largest component rectangles. |
+| `sheet_regions: true` | Tight sprite rectangles split by fully transparent gutters, in recursive top-to-bottom then left-to-right order. Touching sprites or sprites without a full gutter may share a rectangle. |
+| `edge_contrast: true` | Distinct opaque colors that touch horizontally or vertically, ordered by smallest luma gap, with contact counts and one example pixel pair per reported color pair. |
+| `tile_seams: true` | Count of unequal pixel pairs on opposite edges. Offsets are row numbers for left/right and column numbers for top/bottom. A difference identifies a boundary to inspect for continuity. |
+| `tile_preview: true` | Also measures seams and replaces the normal preview with an automatically scaled 3x3 repeat. `image: false` keeps the response text-only. |
+| `symmetry_axis: "vertical"` or `"horizontal"` | Mirror comparison around the canvas midpoint, with visible pair counts and sample mismatches in `[x, y, mirrored_x, mirrored_y]` order. |
+
+For components and sheet regions, `alpha_min` sets what counts as occupied
+(default 1). Components describe connected pixels. Use gutter regions when a
+sprite includes detached detail and neighboring sprites have transparent
+separation. The analysis uses the same 1024x1024 canvas size limit as creation.
+
+Use `plan_frame_alignment` with `frame_paths` and `anchor: "ground"` or
+`"center"`. The first nonblank frame supplies missing targets. Ground aligns
+the bottom occupied row and leaves X alone unless `target_x` is supplied.
+Center aligns both axes, rounding to the upper or left pixel when needed.
+The returned `dx` and `dy` are ready for `shift_canvas`; review
+`clipped_pixels` first. Blank frames have null offsets. The alpha threshold
+controls the anchor, and the clipping count includes every nontransparent pixel.
+
+Use `compare_canvas` with `before` and `after` PNG paths. An optional
+`expected_region` lets you measure how many changes fall outside the intended
+edit. `modified` includes visible color or partial alpha changes; RGB under
+fully transparent pixels is ignored. Use `sample_limit: 0` for counts only.
 
 ## Conventions
 

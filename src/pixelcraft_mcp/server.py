@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pixelcraft_mcp.app import mcp
 from pixelcraft_mcp.tools import (
+    analysis,
     batch,
     canvas,
     craft,
