@@ -64,3 +64,4 @@ A file entry overrides a directory prefix.
 | docs/design.md | commit |
 | docs/developing.md | commit |
 | docs/adr/ | local |
+| benchmarks/README.md | commit |
